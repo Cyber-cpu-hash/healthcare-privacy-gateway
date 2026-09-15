@@ -1,0 +1,19 @@
+# Ignore node_modules folder (for Node.js/JavaScript projects)
+node_modules/
+
+# Ignore environment variables/secrets
+.env
+
+# Ignore system files
+.DS_Store
+Thumbs.db
+
+# Ignore log files
+*.log
+
+# Ignore local build folders
+dist/
+build/
+
+.idea
+app/__*

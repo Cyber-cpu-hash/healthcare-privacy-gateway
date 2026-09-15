@@ -1,0 +1,32 @@
+from pydantic import BaseModel
+from typing import List
+
+
+class ClinicalRequest(BaseModel):
+    text: str
+    research_project: str | None = None
+
+
+class PHIEntity(BaseModel):
+    entity_type: str
+    value: str
+
+    start: int
+    end: int
+
+    score: float
+
+
+class GatewayResponse(BaseModel):
+
+    original_text: str
+
+    masked_text: str
+
+    phi_detected: List[PHIEntity]
+
+    confidentiality: str
+
+    sensitivity: List[str]
+
+    policy_action: str
