@@ -7,6 +7,18 @@ class ClinicalRequest(BaseModel):
     research_project: str | None = None
 
 
+class SimulationRequest(ClinicalRequest):
+    simulated_response: str | None = None
+
+
+class SimulationResponse(BaseModel):
+    masked_text: str
+    policy_action: str
+    simulated_response: str | None
+    restored_text: str | None
+    unresolved_tokens: List[str]
+
+
 class PHIEntity(BaseModel):
     entity_type: str
     value: str

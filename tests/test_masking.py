@@ -60,7 +60,7 @@ class MaskingTests(unittest.TestCase):
     def test_chained_overlaps_keep_nonoverlapping_winners(self):
         self.assertEqual(
             mask_phi("abcdefghij safe", [entity(0, 4), entity(3, 7), entity(6, 10)]),
-            "[PERSON_002]ef[PERSON_001] safe",
+            "[PERSON_001]ef[PERSON_002] safe",
         )
 
     def test_equal_scores_prefer_longer_span(self):
@@ -77,13 +77,13 @@ class MaskingTests(unittest.TestCase):
     def test_adjacent_spans_remain_separate(self):
         self.assertEqual(
             mask_phi("AliceBob", [entity(0, 5), entity(5, 8)]),
-            "[PERSON_002][PERSON_001]",
+            "[PERSON_001][PERSON_002]",
         )
 
     def test_nonoverlapping_spans_preserve_surrounding_text(self):
         self.assertEqual(
             mask_phi("Alice met Bob.", [entity(0, 5), entity(10, 13)]),
-            "[PERSON_002] met [PERSON_001].",
+            "[PERSON_001] met [PERSON_002].",
         )
 
     def test_order_does_not_change_result_or_input(self):

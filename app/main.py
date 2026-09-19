@@ -2,7 +2,9 @@ from fastapi import FastAPI
 
 from app.models import (
     ClinicalRequest,
-    GatewayResponse
+    GatewayResponse,
+    SimulationRequest,
+    SimulationResponse,
 )
 
 from app.phi_detector import (
@@ -13,6 +15,7 @@ from app.phi_detector import (
 from app.hcs_classifier import classify_hcs
 
 from app.policy_engine import evaluate_policy
+from app.masking import mask_phi_with_mapping, restore_phi
 
 
 app = FastAPI(
@@ -70,3 +73,34 @@ def analyze_request(
         sensitivity=hcs["sensitivity"],
         policy_action=action
     )
+
+
+@app.post("/simulate", response_model=SimulationResponse)
+def simulate_request(request: SimulationRequest):
+    """Local-only round trip. Omit simulated_response to echo the masked note.
+
+    BLOCK skips response processing. Mappings never leave this request handler.
+    No cloud service is called.
+    """
+    entities = detect_phi(request.text)
+    hcs = classify_hcs(request.text, entities)
+    action = evaluate_policy(hcs["confidentiality"], hcs["sensitivity"])
+    masked_text, mapping = mask_phi_with_mapping(request.text, entities)
+    try:
+        if action == "BLOCK":
+            return SimulationResponse(
+                masked_text=masked_text, policy_action=action,
+                simulated_response=None, restored_text=None, unresolved_tokens=[],
+            )
+        response_text = (
+            masked_text if request.simulated_response is None
+            else request.simulated_response
+        )
+        restored_text, unresolved = restore_phi(response_text, mapping)
+        return SimulationResponse(
+            masked_text=masked_text, policy_action=action,
+            simulated_response=response_text, restored_text=restored_text,
+            unresolved_tokens=unresolved,
+        )
+    finally:
+        mapping.clear()
