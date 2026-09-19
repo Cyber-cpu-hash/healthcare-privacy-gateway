@@ -68,23 +68,22 @@ Install application dependencies:
 .venv/Scripts/python.exe -m pip install -r requirements.txt
 ```
 
-Use an existing local PostgreSQL database, or optionally start the included
-Docker Compose database:
-
-1. Copy `.env.example` to `.env` and replace the example password locally.
-2. Run `docker compose up -d postgres`.
-3. Set the connection string in the shell that will run the application:
+Use your existing PostgreSQL server. Choose the existing database where the
+`gateway_audit` schema should live. Set the connection string in your shell or
+IDE environment; `.env.example` is a reference and is not automatically loaded.
+Initialize the schema once using an account with permission to create schemas
+and tables in that database:
 
 ```powershell
-$env:DATABASE_URL = 'postgresql://gateway_owner:YOUR_PASSWORD@127.0.0.1:5432/gateway'
+$env:DATABASE_URL = 'postgresql://SCHEMA_OWNER:YOUR_PASSWORD@YOUR_DB_HOST:5432/YOUR_DATABASE'
 .venv/Scripts/python.exe -B -m app.audit --init-schema
 ```
 
-Replace `YOUR_PASSWORD` locally and URL-encode special characters. Do not commit
-credentials. For an existing database, substitute its connection details and
-initialize with a schema-owner account. Docker initializes the schema on the
-first creation of its data volume; the explicit command also supports existing
-volumes. Data persists in the `audit_data` volume across container restarts.
+Replace the placeholders locally and URL-encode special characters in credentials.
+Do not commit credentials. Initialization creates the audit schema, table, and
+indexes inside the selected database; it does not create a database or modify
+unrelated tables. For remote servers, use your administrator's TLS settings and
+trusted CA certificate.
 
 Use a separate runtime role to prevent the application from changing audit rows.
 For example, run these once as the database owner in `psql`, set its password
@@ -92,7 +91,7 @@ using `\password gateway_app`, and then use that role in `DATABASE_URL`:
 
 ```sql
 CREATE ROLE gateway_app LOGIN;
-GRANT CONNECT ON DATABASE gateway TO gateway_app;
+GRANT CONNECT ON DATABASE YOUR_DATABASE TO gateway_app;
 GRANT USAGE ON SCHEMA gateway_audit TO gateway_app;
 GRANT INSERT ON gateway_audit.events TO gateway_app;
 GRANT USAGE ON SEQUENCE gateway_audit.events_id_seq TO gateway_app;
@@ -101,8 +100,40 @@ GRANT USAGE ON SEQUENCE gateway_audit.events_id_seq TO gateway_app;
 The runtime role needs no SELECT, UPDATE, DELETE, or schema-creation permission.
 Use the owner or a separately authorized reader to inspect logs. This is an
 append-only application path, not tamper-proof storage: database administrators
-can still modify data. The sample Docker owner is for local setup, not runtime
-access. Protect database backups and set a retention policy separately.
+can still modify data. Protect database backups and set a retention policy
+separately. Replace `YOUR_DATABASE` with your database name in the SQL above.
+If you already have a suitable runtime role, grant permissions to that role
+instead of creating another one.
+
+Switch the application connection to the runtime role after initialization:
+
+```powershell
+$env:DATABASE_URL = 'postgresql://gateway_app:YOUR_PASSWORD@YOUR_DB_HOST:5432/YOUR_DATABASE'
+.venv/Scripts/python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+## Future AWS database deployment
+
+The audit writer uses standard PostgreSQL SQL and a configurable connection
+string. If you choose Amazon RDS for PostgreSQL later, initialize the same schema
+there, grant runtime permissions, and update the connection configuration.
+Existing audit history needs a separate migration if you want to retain it in
+the new database; changing the connection string does not transfer old rows.
+
+An RDS connection can verify both the certificate chain and database hostname
+using `sslmode=verify-full` and the AWS CA bundle:
+
+```powershell
+$env:DATABASE_URL = 'postgresql://gateway_app:YOUR_PASSWORD@YOUR_RDS_ENDPOINT:5432/YOUR_DATABASE?sslmode=verify-full'
+$env:PGSSLROOTCERT = 'C:/path/to/global-bundle.pem'
+```
+
+Use the actual RDS endpoint and a locally installed current AWS CA bundle.
+See [AWS PostgreSQL TLS documentation](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/PostgreSQL.Concepts.General.SSL.html).
+Plan private network connectivity from the gateway and restrict database access
+to the gateway's approved network path. Supply credentials through your chosen
+deployment secret mechanism; automatic AWS secret retrieval and rotation are not
+implemented here. No AWS resources have been provisioned or connected.
 
 ## What the audit records contain
 
