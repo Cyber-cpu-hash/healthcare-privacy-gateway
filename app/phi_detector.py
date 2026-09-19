@@ -3,7 +3,7 @@ from presidio_analyzer import (
     Pattern,
     PatternRecognizer
 )
-from app.masking import mask_phi
+from app.masking import mask_phi, resolve_overlaps
 
 analyzer = AnalyzerEngine()
 
@@ -42,7 +42,11 @@ def detect_phi(text: str):
             "value": value,
             "start": result.start,
             "end": result.end,
-            "score": round(result.score, 3)
+            "score": result.score
         })
 
-    return entities
+    # Resolve with full precision before rounding scores for the response.
+    return [
+        {**entity, "score": round(entity["score"], 3)}
+        for entity in resolve_overlaps(entities)
+    ]
