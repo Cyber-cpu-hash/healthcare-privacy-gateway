@@ -17,3 +17,4 @@ build/
 
 .idea
 app/__*
+test/__*
