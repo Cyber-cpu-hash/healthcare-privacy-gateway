@@ -3,6 +3,7 @@ from presidio_analyzer import (
     Pattern,
     PatternRecognizer
 )
+from app.masking import mask_phi
 
 analyzer = AnalyzerEngine()
 
@@ -45,40 +46,3 @@ def detect_phi(text: str):
         })
 
     return entities
-
-def mask_phi(text: str, entities: list):
-
-    masked_text = text
-
-    counters = {}
-
-    # Work from the end of the string backward
-    entities_sorted = sorted(
-        entities,
-        key=lambda x: x["start"],
-        reverse=True
-    )
-
-    for entity in entities_sorted:
-
-        entity_type = entity["entity_type"]
-
-        counters[entity_type] = (
-            counters.get(entity_type, 0) + 1
-        )
-
-        replacement = (
-            f"[{entity_type}_{counters[entity_type]:03}]"
-        )
-
-        start = entity["start"]
-        end = entity["end"]
-
-        masked_text = (
-            masked_text[:start]
-            + replacement
-            + masked_text[end:]
-        )
-
-    return masked_text
-
