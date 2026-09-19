@@ -1,0 +1,172 @@
+import json
+import os
+import sys
+import unittest
+from dataclasses import asdict
+from types import ModuleType
+from unittest.mock import MagicMock, patch
+from uuid import UUID, uuid4
+
+from fastapi.testclient import TestClient
+
+from app.audit import AuditEvent, AuditUnavailable, PostgresAuditStore
+from app.main import app
+
+
+class MemoryAuditStore:
+    def __init__(self, fail_on=None):
+        self.events = []
+        self.calls = 0
+        self.fail_on = fail_on
+
+    def write(self, event):
+        self.calls += 1
+        if self.calls == self.fail_on:
+            raise AuditUnavailable("Audit database unavailable")
+        self.events.append(event)
+
+
+def synthetic_detection(text):
+    if "Alice" not in text:
+        return []
+    start = text.index("Alice")
+    return [{"entity_type": "PERSON", "value": "Alice", "start": start,
+             "end": start + 5, "score": 0.9}]
+
+
+class AuditRouteTests(unittest.TestCase):
+    def setUp(self):
+        self.original_store = app.state.audit_store
+        self.store = MemoryAuditStore()
+        app.state.audit_store = self.store
+        self.client = TestClient(app)
+        self.detector = patch("app.main.detect_phi", side_effect=synthetic_detection)
+        self.detector.start()
+
+    def tearDown(self):
+        self.detector.stop()
+        self.client.close()
+        app.state.audit_store = self.original_store
+
+    def test_success_has_correlated_events_without_sensitive_content(self):
+        response = self.client.post("/simulate", json={
+            "text": "Alice called.", "research_project": "PRIVATE_PROJECT",
+            "simulated_response": "Call [PERSON_001] [PRIVATE_MARKER]",
+        }, headers={"X-Request-ID": "PRIVATE_HEADER"})
+        self.assertEqual(response.status_code, 200)
+        start, finish = self.store.events
+        self.assertEqual(start.event_type, "started")
+        self.assertEqual(finish.event_type, "completed")
+        self.assertEqual(start.request_id, finish.request_id)
+        self.assertEqual(UUID(response.headers["X-Request-ID"]), finish.request_id)
+        self.assertEqual(finish.entity_counts, {"PERSON": 1})
+        self.assertEqual(finish.unresolved_token_count, 1)
+        self.assertEqual(finish.policy_action, "MASK")
+        self.assertGreaterEqual(finish.duration_ms, 0)
+        serialized = json.dumps([asdict(e) for e in self.store.events], default=str)
+        for secret in ("Alice", "PRIVATE_PROJECT", "PRIVATE_MARKER", "PRIVATE_HEADER", "[PERSON_001]"):
+            self.assertNotIn(secret, serialized)
+
+    def test_analyze_allow_and_block_are_audited(self):
+        for text, action in [("Routine follow-up", "ALLOW"), ("Alice has depression", "BLOCK")]:
+            with self.subTest(action=action):
+                response = self.client.post("/analyze", json={"text": text})
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(self.store.events[-1].policy_action, action)
+
+    def test_blocked_simulation_is_audited(self):
+        response = self.client.post("/simulate", json={"text": "Alice has depression"})
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(response.json()["restored_text"])
+        self.assertEqual(self.store.events[-1].policy_action, "BLOCK")
+
+    def test_validation_failure_does_not_echo_or_log_input(self):
+        response = self.client.post("/analyze", json={"text": {"secret": "PRIVATE_VALUE"}})
+        self.assertEqual(response.status_code, 422)
+        self.assertNotIn("PRIVATE_VALUE", response.text)
+        self.assertEqual(self.store.events[-1].error_code, "VALIDATION_ERROR")
+        self.assertEqual(self.store.events[-1].event_type, "failed")
+
+    def test_processing_failure_has_safe_error(self):
+        with patch("app.main.detect_phi", side_effect=RuntimeError("PRIVATE_VALUE")):
+            response = self.client.post("/analyze", json={"text": "Alice"})
+        self.assertEqual(response.status_code, 500)
+        self.assertNotIn("PRIVATE_VALUE", response.text)
+        self.assertEqual(self.store.events[-1].error_code, "PROCESSING_ERROR")
+
+    def test_initial_audit_failure_stops_processing(self):
+        app.state.audit_store = MemoryAuditStore(fail_on=1)
+        with patch("app.main.detect_phi") as detector:
+            response = self.client.post("/analyze", json={"text": "Alice"})
+        self.assertEqual(response.status_code, 503)
+        detector.assert_not_called()
+        self.assertIn("X-Request-ID", response.headers)
+
+    def test_final_audit_failure_does_not_release_processed_response(self):
+        app.state.audit_store = MemoryAuditStore(fail_on=2)
+        response = self.client.post("/simulate", json={"text": "Alice"})
+        self.assertEqual(response.status_code, 503)
+        self.assertNotIn("Alice", response.text)
+        self.assertEqual(len(app.state.audit_store.events), 1)
+
+    def test_health_check_does_not_require_audit_database(self):
+        app.state.audit_store = MemoryAuditStore(fail_on=1)
+        self.assertEqual(self.client.get("/").status_code, 200)
+        self.assertEqual(app.state.audit_store.calls, 0)
+
+
+class AuditStoreTests(unittest.TestCase):
+    def test_insert_is_parameterized_and_connection_scope_commits(self):
+        # A tiny driver adapter stand-in allows unit tests before installation.
+        json_module = ModuleType("psycopg.types.json")
+        json_module.Jsonb = lambda value: value
+        event = AuditEvent(uuid4(), "/analyze", "completed", 200, "MASK", {"PERSON": 2})
+        connection = MagicMock()
+        connection.__enter__.return_value = connection
+        with patch.dict(sys.modules, {"psycopg.types.json": json_module}):
+            with patch.object(PostgresAuditStore, "_connect", return_value=connection):
+                PostgresAuditStore().write(event)
+        query, values = connection.execute.call_args.args
+        self.assertIn("VALUES (%s", query)
+        self.assertNotIn(str(event.request_id), query)
+        self.assertEqual(values[0], event.request_id)
+        self.assertEqual(values[5], {"PERSON": 2})
+        connection.__exit__.assert_called_once_with(None, None, None)
+
+    def test_database_error_is_sanitized(self):
+        json_module = ModuleType("psycopg.types.json")
+        json_module.Jsonb = lambda value: value
+        with patch.dict(sys.modules, {"psycopg.types.json": json_module}):
+            with patch.object(PostgresAuditStore, "_connect", side_effect=RuntimeError("PASSWORD")):
+                with self.assertRaisesRegex(AuditUnavailable, "^Audit database unavailable$"):
+                    PostgresAuditStore().write(AuditEvent(uuid4(), "/analyze", "started"))
+
+    def test_missing_configuration_fails_closed(self):
+        with patch.dict(os.environ, {}, clear=True):
+            with self.assertRaises(AuditUnavailable):
+                PostgresAuditStore()._connect()
+
+
+@unittest.skipUnless(os.environ.get("AUDIT_TEST_DATABASE_URL"), "Requires a dedicated PostgreSQL test database")
+class PostgresIntegrationTests(unittest.TestCase):
+    def test_schema_and_committed_event(self):
+        import psycopg
+
+        database_url = os.environ["AUDIT_TEST_DATABASE_URL"]
+        event = AuditEvent(uuid4(), "/simulate", "completed", 200, "MASK", {"PERSON": 1})
+        with patch.dict(os.environ, {"DATABASE_URL": database_url}):
+            store = PostgresAuditStore()
+            store.initialize()
+            store.initialize()
+            store.write(event)
+            try:
+                with psycopg.connect(database_url) as connection:
+                    row = connection.execute(
+                        "SELECT entity_counts, policy_action, occurred_at FROM gateway_audit.events WHERE request_id = %s",
+                        (event.request_id,),
+                    ).fetchone()
+                self.assertEqual(row[:2], ({"PERSON": 1}, "MASK"))
+                self.assertIsNotNone(row[2].tzinfo)
+            finally:
+                with psycopg.connect(database_url) as connection:
+                    connection.execute("DELETE FROM gateway_audit.events WHERE request_id = %s", (event.request_id,))

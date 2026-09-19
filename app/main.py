@@ -1,4 +1,4 @@
-from fastapi import FastAPI
+from fastapi import APIRouter, FastAPI, Request
 
 from app.models import (
     ClinicalRequest,
@@ -16,6 +16,8 @@ from app.hcs_classifier import classify_hcs
 
 from app.policy_engine import evaluate_policy
 from app.masking import mask_phi_with_mapping, restore_phi
+from app.audit import PostgresAuditStore
+from app.audit_route import AuditedRoute, record_decision
 
 
 app = FastAPI(
@@ -23,6 +25,8 @@ app = FastAPI(
     description="PHI detection and HCS classification gateway",
     version="0.2.0"
 )
+app.state.audit_store = PostgresAuditStore()
+processing = APIRouter(route_class=AuditedRoute)
 
 
 @app.get("/")
@@ -34,12 +38,13 @@ def health_check():
     }
 
 
-@app.post(
+@processing.post(
     "/analyze",
     response_model=GatewayResponse
 )
 def analyze_request(
-    request: ClinicalRequest
+    request: ClinicalRequest,
+    http_request: Request = None,
 ):
 
     # 1. Detect PII / PHI
@@ -65,6 +70,8 @@ def analyze_request(
         hcs["sensitivity"]
     )
 
+    record_decision(http_request, phi_entities, action)
+
     return GatewayResponse(
         original_text=request.text,
         masked_text=masked_text,
@@ -73,10 +80,8 @@ def analyze_request(
         sensitivity=hcs["sensitivity"],
         policy_action=action
     )
-
-
-@app.post("/simulate", response_model=SimulationResponse)
-def simulate_request(request: SimulationRequest):
+@processing.post("/simulate", response_model=SimulationResponse)
+def simulate_request(request: SimulationRequest, http_request: Request = None):
     """Local-only round trip. Omit simulated_response to echo the masked note.
 
     BLOCK skips response processing. Mappings never leave this request handler.
@@ -85,6 +90,7 @@ def simulate_request(request: SimulationRequest):
     entities = detect_phi(request.text)
     hcs = classify_hcs(request.text, entities)
     action = evaluate_policy(hcs["confidentiality"], hcs["sensitivity"])
+    record_decision(http_request, entities, action)
     masked_text, mapping = mask_phi_with_mapping(request.text, entities)
     try:
         if action == "BLOCK":
@@ -97,6 +103,8 @@ def simulate_request(request: SimulationRequest):
             else request.simulated_response
         )
         restored_text, unresolved = restore_phi(response_text, mapping)
+        if http_request is not None:
+            http_request.state.audit_unresolved_count = len(unresolved)
         return SimulationResponse(
             masked_text=masked_text, policy_action=action,
             simulated_response=response_text, restored_text=restored_text,
@@ -104,3 +112,6 @@ def simulate_request(request: SimulationRequest):
         )
     finally:
         mapping.clear()
+
+
+app.include_router(processing)

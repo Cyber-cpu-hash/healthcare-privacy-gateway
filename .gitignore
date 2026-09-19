@@ -18,3 +18,5 @@ build/
 .idea
 app/__*
 test/__*
+__pycache__/
+*.pyc

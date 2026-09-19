@@ -1,0 +1,76 @@
+"""PostgreSQL audit storage. Never pass clinical text or mappings to this module."""
+
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+from uuid import UUID
+
+
+class AuditUnavailable(Exception):
+    """Safe error without database credentials or driver error details."""
+
+
+@dataclass(frozen=True)
+class AuditEvent:
+    request_id: UUID
+    endpoint: str
+    event_type: str
+    status_code: int | None = None
+    policy_action: str | None = None
+    entity_counts: dict[str, int] = field(default_factory=dict)
+    unresolved_token_count: int = 0
+    duration_ms: int | None = None
+    error_code: str | None = None
+
+
+class PostgresAuditStore:
+    def _connect(self):
+        database_url = os.environ.get("DATABASE_URL")
+        if not database_url:
+            raise AuditUnavailable("Audit database unavailable")
+        # Lazy import keeps diagnostics/tests usable before the driver is installed.
+        import psycopg
+
+        return psycopg.connect(
+            database_url, connect_timeout=5,
+            options="-c statement_timeout=5000 -c lock_timeout=3000",
+        )
+
+    def write(self, event: AuditEvent):
+        try:
+            from psycopg.types.json import Jsonb
+
+            with self._connect() as connection:
+                connection.execute(
+                    """INSERT INTO gateway_audit.events
+                    (request_id, endpoint, event_type, status_code, policy_action,
+                     entity_counts, unresolved_token_count, duration_ms, error_code)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+                    (event.request_id, event.endpoint, event.event_type,
+                     event.status_code, event.policy_action, Jsonb(event.entity_counts),
+                     event.unresolved_token_count, event.duration_ms, event.error_code),
+                )
+        except Exception:
+            raise AuditUnavailable("Audit database unavailable") from None
+
+    def initialize(self):
+        """Explicit setup using an owner connection; never run on request paths."""
+        try:
+            sql = (Path(__file__).parent.parent / "sql" / "001_audit.sql").read_text()
+            with self._connect() as connection:
+                connection.execute(sql)
+        except Exception:
+            raise AuditUnavailable("Audit database initialization failed") from None
+
+
+if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Initialize the PostgreSQL audit schema")
+    parser.add_argument("--init-schema", action="store_true", required=True)
+    parser.parse_args()
+    try:
+        PostgresAuditStore().initialize()
+    except AuditUnavailable:
+        raise SystemExit("Audit setup failed. Check DATABASE_URL, driver installation, and database access.")
+    print("Audit schema initialized.")

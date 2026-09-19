@@ -1,0 +1,70 @@
+"""Audit processing endpoints, including validation errors, without reading bodies."""
+
+from collections import Counter
+from time import perf_counter
+from uuid import uuid4
+
+from fastapi import HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.routing import APIRoute
+from starlette.concurrency import run_in_threadpool
+from starlette.responses import JSONResponse
+
+from app.audit import AuditEvent, AuditUnavailable
+
+
+def record_decision(request: Request | None, entities: list, action: str):
+    if request is not None:
+        request.state.audit_counts = dict(Counter(e["entity_type"] for e in entities))
+        request.state.audit_action = action
+
+
+class AuditedRoute(APIRoute):
+    def get_route_handler(self):
+        handler = super().get_route_handler()
+
+        async def audited(request: Request):
+            request_id = uuid4()
+            started = perf_counter()
+            store = request.app.state.audit_store
+            headers = {"X-Request-ID": str(request_id)}
+            try:
+                await run_in_threadpool(store.write, AuditEvent(
+                    request_id=request_id, endpoint=self.path, event_type="started",
+                ))
+            except AuditUnavailable:
+                return JSONResponse(
+                    {"detail": "Audit database unavailable"}, status_code=503, headers=headers,
+                )
+
+            error_code = None
+            try:
+                response = await handler(request)
+            except RequestValidationError:
+                # FastAPI's default validation detail can echo clinical input.
+                error_code = "VALIDATION_ERROR"
+                response = JSONResponse({"detail": "Invalid request body"}, status_code=422)
+            except HTTPException as exc:
+                error_code = "REQUEST_ERROR"
+                response = JSONResponse({"detail": "Request failed"}, status_code=exc.status_code)
+            except Exception:
+                error_code = "PROCESSING_ERROR"
+                response = JSONResponse({"detail": "Request processing failed"}, status_code=500)
+
+            try:
+                await run_in_threadpool(store.write, AuditEvent(
+                    request_id=request_id, endpoint=self.path,
+                    event_type="failed" if response.status_code >= 400 else "completed",
+                    status_code=response.status_code,
+                    policy_action=getattr(request.state, "audit_action", None),
+                    entity_counts=getattr(request.state, "audit_counts", {}),
+                    unresolved_token_count=getattr(request.state, "audit_unresolved_count", 0),
+                    duration_ms=max(0, round((perf_counter() - started) * 1000)),
+                    error_code=error_code,
+                ))
+            except AuditUnavailable:
+                response = JSONResponse({"detail": "Audit database unavailable"}, status_code=503)
+            response.headers.update(headers)
+            return response
+
+        return audited
