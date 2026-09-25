@@ -10,7 +10,7 @@ class AuditUnavailable(Exception):
     """Safe error without database credentials or driver error details."""
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=False)
 class AuditEvent:
     request_id: UUID
     endpoint: str
@@ -21,6 +21,22 @@ class AuditEvent:
     unresolved_token_count: int = 0
     duration_ms: int | None = None
     error_code: str | None = None
+
+
+class DisabledAuditStore:
+    """Explicit temporary mode: no audit events are stored."""
+
+    def write(self, event: AuditEvent):
+        pass
+
+
+def create_audit_store():
+    enabled = os.environ.get("AUDIT_LOGGING_ENABLED", "false").strip().lower()
+    if enabled == "false":
+        return DisabledAuditStore()
+    if enabled == "true":
+        return PostgresAuditStore()
+    raise ValueError("AUDIT_LOGGING_ENABLED must be true or false")
 
 
 class PostgresAuditStore:

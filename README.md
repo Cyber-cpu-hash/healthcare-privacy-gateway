@@ -2,9 +2,16 @@
 
 Local prototype for synthetic or already de-identified clinical notes.
 
+For AWS EC2 deployment, see [the Ubuntu EC2 setup](deploy/ec2/README.md).
+
 ## Run
 
-Configure PostgreSQL audit logging using the setup below before processing notes.
+PostgreSQL audit logging is temporarily **disabled by default**. Both processing
+endpoints run without a database and no audit records are saved in this mode.
+`GET /` reports `audit_logging: "disabled"` or `"enabled"` (configuration, not DB health).
+To enable PostgreSQL logging later, configure the database below, set
+`AUDIT_LOGGING_ENABLED=true` in the process environment, and restart the app.
+To explicitly disable it, set `AUDIT_LOGGING_ENABLED=false` and restart.
 The application reads `DATABASE_URL` from the process environment. It does not
 automatically load `.env`.
 
@@ -38,8 +45,8 @@ be identified as tokens and remain unchanged.
 
 `BLOCK` returns no simulated or restored response. `ALLOW` and `MASK` both use
 the masked text for the default local echo (with no detections, it is unchanged).
-No outbound cloud path is implemented yet. Both processing endpoints write
-audit events to PostgreSQL.
+No outbound cloud path is implemented yet. When audit logging is enabled, both
+processing endpoints write audit events to PostgreSQL.
 
 Mappings are held only in the handler's local memory and cleared in `finally`,
 including on failure or blocking. They are never returned or logged. Token
@@ -109,6 +116,7 @@ Switch the application connection to the runtime role after initialization:
 
 ```powershell
 $env:DATABASE_URL = 'postgresql://gateway_app:YOUR_PASSWORD@YOUR_DB_HOST:5432/YOUR_DATABASE'
+$env:AUDIT_LOGGING_ENABLED = 'true'
 .venv/Scripts/python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
@@ -149,13 +157,14 @@ stored. Caller authentication is not implemented yet, so these events do not
 identify a verified researcher. Health checks, documentation, unmatched paths,
 and unsupported HTTP methods are outside the processing-endpoint audit scope.
 
-Each `/analyze` or `/simulate` request writes `started` before processing and
+When enabled, each `/analyze` or `/simulate` request writes `started` before processing and
 `completed` or `failed` afterward. Policy `BLOCK` is a completed decision, not a
 server error. The response header `X-Request-ID` correlates both events.
 Validation failures are logged with a generic 422 response that does not echo
 the rejected input. Processing failures return a generic 500 response.
 
-If audit storage is unavailable or unconfigured, the endpoint returns **503**.
+When audit logging is enabled, unavailable or unconfigured storage returns **503**.
+Disabled mode never connects to PostgreSQL, even if `DATABASE_URL` is set.
 Failure of the initial write prevents processing. Failure of the final write
 suppresses the result; a previously committed start event remains for review.
 A process crash or cancellation can also leave a start event without an outcome.

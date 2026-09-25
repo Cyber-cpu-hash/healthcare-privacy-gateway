@@ -16,7 +16,7 @@ from app.hcs_classifier import classify_hcs
 
 from app.policy_engine import evaluate_policy
 from app.masking import mask_phi_with_mapping, restore_phi
-from app.audit import PostgresAuditStore
+from app.audit import DisabledAuditStore, create_audit_store
 from app.audit_route import AuditedRoute, record_decision
 
 
@@ -25,7 +25,7 @@ app = FastAPI(
     description="PHI detection and HCS classification gateway",
     version="0.2.0"
 )
-app.state.audit_store = PostgresAuditStore()
+app.state.audit_store = create_audit_store()
 processing = APIRouter(route_class=AuditedRoute)
 
 
@@ -34,7 +34,8 @@ def health_check():
 
     return {
         "status": "running",
-        "service": "Healthcare Privacy Gateway"
+        "service": "Healthcare Privacy Gateway",
+        "audit_logging": "disabled" if isinstance(app.state.audit_store, DisabledAuditStore) else "enabled",
     }
 
 
