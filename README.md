@@ -34,9 +34,23 @@ and paste only the key value, then use **Try it out**. Other clients must send:
 X-API-Key: YOUR_KEY_VALUE
 ```
 
-Share the key privately with authorized testers. This is a shared demo key,
-not a user account or expiring token; replacing it in the server environment and
-restarting revokes the old key for everyone. Do not embed it in a frontend build,
+For separate tester keys, set `GATEWAY_API_KEYS` to a JSON object mapping tester
+names to unique random secrets of at least 32 characters. This replaces the legacy
+`GATEWAY_API_KEY` setting completely. Empty, malformed, short, or duplicate-key
+configuration returns 503. Each key has its own 10-request/minute quota; the
+two-request concurrency limit remains shared by all testers.
+
+This deployment's three keys are stored locally in Git-ignored
+`.secrets/tester-keys/tester-1.txt`, `tester-2.txt`, and `tester-3.txt`.
+Give each tester only their own file privately. To load all keys for local testing:
+
+```powershell
+$env:GATEWAY_API_KEYS = Get-Content .secrets/tester-keys/keys.json -Raw
+```
+
+Remove a tester's entry or replace its secret and restart the service to revoke
+that key without changing other testers' keys. Keys do not expire automatically
+and are not user accounts. Do not embed them in a frontend build,
 put it in a URL, or commit it. Use HTTPS for remote browser/API access or the
 encrypted SSH tunnel for local testing. API-key support does not configure HTTPS.
 

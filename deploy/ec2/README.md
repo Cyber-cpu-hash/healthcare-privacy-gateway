@@ -82,6 +82,14 @@ committed source file. The key must be at least 32 characters. Keep
 not automatically read `.env` files; systemd reads the file configured above.
 Restart the service after changing it.
 
+For separate tester keys, replace the `GATEWAY_API_KEY` line with
+`GATEWAY_API_KEYS='{"tester-1":"SECRET_1","tester-2":"SECRET_2","tester-3":"SECRET_3"}'`.
+Replace each placeholder with a different random secret of at least 32 characters.
+The outer single quotes preserve JSON double quotes in systemd's environment file.
+Keep this file root-owned with mode 600. Each tester sends only their own secret
+in `X-API-Key`; each gets an independent rate quota. Remove or replace one entry
+and restart to revoke that tester's key. The old shared key is no longer accepted.
+
 Default processing limits are 100 KiB per JSON body, 10 requests per minute per
 API key, and 2 concurrent requests, shared across both processing endpoints.
 Uploads must finish within 15 seconds. Set `MAX_REQUEST_BODY_BYTES`,
@@ -106,7 +114,7 @@ if not already done, and grant the runtime role the permissions in the project's
 main README. You can initialize from your existing administration computer;
 the server does not need the schema-owner credentials.
 
-Edit the environment file from step 4, preserving `GATEWAY_API_KEY`:
+Edit the environment file from step 4, preserving the API-key configuration:
 
 ```bash
 sudoedit /etc/healthcare-gateway.env

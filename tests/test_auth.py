@@ -1,3 +1,4 @@
+import json
 import os
 import unittest
 from unittest.mock import patch
@@ -17,6 +18,7 @@ class APIKeyTests(unittest.TestCase):
         self.key = "test-only-" + "k" * 40
         environment = patch.dict(os.environ, {"GATEWAY_API_KEY": self.key})
         environment.start()
+        os.environ.pop("GATEWAY_API_KEYS", None)
         self.addCleanup(environment.stop)
         original_store = app.state.audit_store
         self.addCleanup(setattr, app.state, "audit_store", original_store)
@@ -39,6 +41,32 @@ class APIKeyTests(unittest.TestCase):
             for endpoint in ("/analyze", "/simulate"):
                 response = self.client.post(endpoint, json={"text": "routine"}, headers={"X-API-Key": self.key})
                 self.assertEqual(response.status_code, 200)
+
+    def test_three_named_keys_have_independent_quotas_and_replace_legacy_key(self):
+        keys = {f"tester-{n}": f"tester-{n}-" + "x" * 40 for n in range(1, 4)}
+        with patch.dict(os.environ, {"GATEWAY_API_KEYS": json.dumps(keys)}), patch("app.main.detect_phi", return_value=[]):
+            self.assertEqual(self.client.post('/analyze', json={'text': 'routine'}, headers={'X-API-Key': self.key}).status_code, 401)
+            for key in keys.values():
+                for n in range(10):
+                    response = self.client.post('/analyze' if n % 2 else '/simulate', json={'text': 'routine'}, headers={'X-API-Key': key})
+                    self.assertEqual(response.status_code, 200)
+                self.assertEqual(self.client.post('/analyze', json={'text': 'routine'}, headers={'X-API-Key': key}).status_code, 429)
+
+    def test_bad_multi_key_configuration_fails_closed_without_legacy_fallback(self):
+        for value in ('', 'invalid', '[]', '{}', 'null', '{"tester":123}', '{"tester":"short"}',
+                      json.dumps({'a': self.key, 'b': self.key}), json.dumps({'': self.key})):
+            with self.subTest(value=value), patch.dict(os.environ, {'GATEWAY_API_KEYS': value}):
+                response = self.client.post('/analyze', json={'text': 'routine'}, headers={'X-API-Key': self.key})
+                self.assertEqual(response.status_code, 503)
+                self.assertNotIn(self.key, response.text)
+
+    def test_removing_one_tester_revokes_only_that_key(self):
+        keys = {'tester-1': 'a' * 43, 'tester-2': 'b' * 43}
+        with patch.dict(os.environ, {'GATEWAY_API_KEYS': json.dumps(keys)}), patch('app.main.detect_phi', return_value=[]):
+            self.assertEqual(self.client.post('/analyze', json={'text': 'routine'}, headers={'X-API-Key': keys['tester-1']}).status_code, 200)
+            os.environ['GATEWAY_API_KEYS'] = json.dumps({'tester-2': keys['tester-2']})
+            self.assertEqual(self.client.post('/analyze', json={'text': 'routine'}, headers={'X-API-Key': keys['tester-1']}).status_code, 401)
+            self.assertEqual(self.client.post('/simulate', json={'text': 'routine'}, headers={'X-API-Key': keys['tester-2']}).status_code, 200)
 
     def test_unconfigured_or_short_key_fails_closed(self):
         for value in ("", "short"):
