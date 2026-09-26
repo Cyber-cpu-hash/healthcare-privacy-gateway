@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 
 from app.audit import AuditEvent, AuditUnavailable, DisabledAuditStore, PostgresAuditStore, create_audit_store
 from app.main import app
+from app.request_limits import RequestLimiter
 
 
 class MemoryAuditStore:
@@ -36,6 +37,9 @@ def synthetic_detection(text):
 
 class AuditRouteTests(unittest.TestCase):
     def setUp(self):
+        original_limiter = app.state.request_limiter
+        app.state.request_limiter = RequestLimiter()
+        self.addCleanup(setattr, app.state, "request_limiter", original_limiter)
         self.auth_environment = patch.dict(os.environ, {"GATEWAY_API_KEY": "test-key-" + "a" * 32})
         self.auth_environment.start()
         self.addCleanup(self.auth_environment.stop)

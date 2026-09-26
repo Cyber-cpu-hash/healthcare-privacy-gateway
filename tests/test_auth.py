@@ -6,10 +6,14 @@ from fastapi.testclient import TestClient
 
 from app.audit import DisabledAuditStore, PostgresAuditStore
 from app.main import app
+from app.request_limits import RequestLimiter
 
 
 class APIKeyTests(unittest.TestCase):
     def setUp(self):
+        original_limiter = app.state.request_limiter
+        app.state.request_limiter = RequestLimiter()
+        self.addCleanup(setattr, app.state, "request_limiter", original_limiter)
         self.key = "test-only-" + "k" * 40
         environment = patch.dict(os.environ, {"GATEWAY_API_KEY": self.key})
         environment.start()

@@ -82,6 +82,13 @@ committed source file. The key must be at least 32 characters. Keep
 not automatically read `.env` files; systemd reads the file configured above.
 Restart the service after changing it.
 
+Default processing limits are 100 KiB per JSON body, 10 requests per minute per
+API key, and 2 concurrent requests, shared across both processing endpoints.
+Uploads must finish within 15 seconds. Set `MAX_REQUEST_BODY_BYTES`,
+`API_RATE_LIMIT_PER_MINUTE`, `MAX_CONCURRENT_REQUESTS`, and
+`REQUEST_BODY_TIMEOUT_SECONDS` in the same environment file to override them.
+Keep the service at **one worker**: these limits use process-local counters.
+
 ## 4a. Optional: enable PostgreSQL audit logging later
 
 PostgreSQL is disabled by default for now. **Skip this section** to deploy without

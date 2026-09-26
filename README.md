@@ -58,6 +58,39 @@ Open http://127.0.0.1:8000/docs. `/analyze` detects, masks, and classifies a not
 
 ## Local round trip
 
+### Request limits
+
+Both processing endpoints share these limits:
+
+| Setting | Default | Rejection |
+| --- | --- | --- |
+| `MAX_REQUEST_BODY_BYTES` | 102400 bytes (100 KiB), entire JSON body | 413 |
+| `API_RATE_LIMIT_PER_MINUTE` | 10 authenticated requests per key in a rolling 60 seconds | 429 |
+| `MAX_CONCURRENT_REQUESTS` | 2 requests total, including upload and audit writes | 503 |
+| `REQUEST_BODY_TIMEOUT_SECONDS` | 15 seconds for the entire body upload | 408 |
+
+Configure positive integer values in the server environment and restart to apply.
+Requests are rejected immediately when capacity is full; no processing queue is
+created. Rate and capacity responses include `Retry-After` in seconds. The body
+limit is enforced before JSON parsing, including chunked uploads without a
+Content-Length header. Compressed bodies are not supported (415).
+
+The rolling quota is shared across `/analyze` and `/simulate`. With the current
+shared API key, all testers share that quota. Authenticated requests that reach
+admission count even if later rejected for capacity, validation, or processing
+errors. Invalid credentials and requests rejected by the initial size/header
+checks do not consume the quota. `/`, `/docs`, and `/openapi.json` are unaffected.
+
+Counters live in memory in **one server process** and reset on restart. Keep the
+EC2 service at `--workers 1`; multiple workers or instances need coordinated
+limits before these settings can be considered application-wide. Raw API keys
+are not stored in limiter counters. Pre-processing rejections do not currently
+write database audit events. The upload deadline is not a PHI-processing timeout.
+
+These are demo limits, not protection against a network-level DDoS attack.
+
+### Example
+
 Send this JSON to `POST /simulate`:
 
 ```json

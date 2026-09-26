@@ -19,6 +19,7 @@ from app.masking import mask_phi_with_mapping, restore_phi
 from app.audit import DisabledAuditStore, create_audit_store
 from app.audit_route import AuditedRoute, record_decision
 from app.auth import api_key_header
+from app.request_limits import RequestLimiter, RequestLimitsMiddleware
 
 
 app = FastAPI(
@@ -27,6 +28,8 @@ app = FastAPI(
     version="0.2.0"
 )
 app.state.audit_store = create_audit_store()
+app.state.request_limiter = RequestLimiter.from_environment()
+app.add_middleware(RequestLimitsMiddleware)
 processing = APIRouter(
     route_class=AuditedRoute,
     dependencies=[Security(api_key_header)],
