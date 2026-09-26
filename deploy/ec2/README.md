@@ -23,8 +23,8 @@ In the AWS EC2 console, choose a region, then Launch instance:
 - Require IMDSv2 in advanced metadata settings.
 
 Review region-specific compute, storage, and public IPv4 charges before launch.
-Stopped instances can still incur storage charges. For a shared API later, add
-authentication and HTTPS before changing the network exposure.
+Stopped instances can still incur storage charges. For a shared API later,
+configure HTTPS before changing network exposure; clients also need the API key.
 
 Reference: [AWS launch parameters](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-launch-parameters.html).
 
@@ -65,10 +65,27 @@ The user-creation command is a one-time operation. The language model is install
 before starting the service so startup does not need to install it. Dependencies
 are not fully locked yet: validate on Ubuntu before promoting this to production.
 
-## 4. Optional: enable PostgreSQL audit logging later
+## 4. Configure the required API key
+
+Create the service environment file without overwriting existing settings:
+
+```bash
+sudo touch /etc/healthcare-gateway.env
+sudo chmod 600 /etc/healthcare-gateway.env
+sudoedit /etc/healthcare-gateway.env
+```
+
+Add `GATEWAY_API_KEY=` followed by the key value from your local
+`.secrets/gateway-api.env` file. Transfer the value privately, not in chat or a
+committed source file. The key must be at least 32 characters. Keep
+`AUDIT_LOGGING_ENABLED=false` while PostgreSQL is disabled. The application does
+not automatically read `.env` files; systemd reads the file configured above.
+Restart the service after changing it.
+
+## 4a. Optional: enable PostgreSQL audit logging later
 
 PostgreSQL is disabled by default for now. **Skip this section** to deploy without
-a database; the service starts without an environment file and saves no audit logs.
+a database; retain the API-key environment file from step 4. No audit logs are saved.
 If an environment file already enables auditing, change
 `AUDIT_LOGGING_ENABLED=false` in it and restart the service.
 
@@ -82,10 +99,9 @@ if not already done, and grant the runtime role the permissions in the project's
 main README. You can initialize from your existing administration computer;
 the server does not need the schema-owner credentials.
 
-Create a root-readable environment file on EC2:
+Edit the environment file from step 4, preserving `GATEWAY_API_KEY`:
 
 ```bash
-sudo install -m 600 /dev/null /etc/healthcare-gateway.env
 sudoedit /etc/healthcare-gateway.env
 ```
 
@@ -131,11 +147,14 @@ Open a separate PowerShell terminal and leave this tunnel running:
 ssh -i 'C:/path/to/key.pem' -N -L 8000:127.0.0.1:8000 ubuntu@EC2_PUBLIC_IP
 ```
 
-Open http://127.0.0.1:8000/docs on your PC and submit a synthetic `/simulate`
+Open http://127.0.0.1:8000/docs on your PC, click **Authorize**, paste the API-key
+value, and submit a synthetic `/simulate`
 request. Expect a restored result. With audit logging enabled, also expect two
 rows in `gateway_audit.events` with the response's `X-Request-ID`; with it disabled,
 no rows are saved. `GET /` reports the configured audit mode.
-When audit logging is enabled, a 503 means the audit database connection, driver,
+Missing or invalid client keys return 401. An unconfigured server key returns
+503 with an authentication-configuration message. When audit logging is enabled,
+a 503 audit-database message means the audit database connection, driver,
 schema, or permissions need attention. The tunnel makes the remote API available
 only through your local forwarded port; no public API listener is configured.
 
@@ -146,5 +165,5 @@ upload/extract the new archive, reinstall changed dependencies, and start the
 service. To roll back, restore the prior source and dependency versions. Review
 database migrations separately; do not drop audit tables as part of a rollback.
 
-For production, add a repeatable dependency lock, caller authentication, HTTPS
+For production, add a repeatable dependency lock, per-client key management, HTTPS
 ingress, readiness checks, monitoring, and a tested database backup/restore plan.

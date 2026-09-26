@@ -1,4 +1,4 @@
-from fastapi import APIRouter, FastAPI, Request
+from fastapi import APIRouter, FastAPI, Request, Security
 
 from app.models import (
     ClinicalRequest,
@@ -18,6 +18,7 @@ from app.policy_engine import evaluate_policy
 from app.masking import mask_phi_with_mapping, restore_phi
 from app.audit import DisabledAuditStore, create_audit_store
 from app.audit_route import AuditedRoute, record_decision
+from app.auth import api_key_header
 
 
 app = FastAPI(
@@ -26,7 +27,10 @@ app = FastAPI(
     version="0.2.0"
 )
 app.state.audit_store = create_audit_store()
-processing = APIRouter(route_class=AuditedRoute)
+processing = APIRouter(
+    route_class=AuditedRoute,
+    dependencies=[Security(api_key_header)],
+)
 
 
 @app.get("/")

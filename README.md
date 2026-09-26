@@ -6,6 +6,40 @@ For AWS EC2 deployment, see [the Ubuntu EC2 setup](deploy/ec2/README.md).
 
 ## Run
 
+`/analyze` and `/simulate` require an API key in the `X-API-Key` header.
+Set `GATEWAY_API_KEY` in the server environment to a random secret of at least
+32 characters. Missing configuration returns 503; missing/incorrect client keys
+return 401. Authentication is checked before request-body parsing and audit writes.
+Rejected authentication attempts do not currently produce database audit records.
+Health (`/`), Swagger (`/docs`), and the OpenAPI schema remain public.
+
+A demo key generated for this working copy is stored in
+`.secrets/gateway-api.env` (Git-ignored and excluded from deployment archives).
+To load that key in PowerShell without displaying it:
+
+```powershell
+$env:GATEWAY_API_KEY = (Get-Content .secrets/gateway-api.env | Where-Object { $_.StartsWith('GATEWAY_API_KEY=') }).Substring(16)
+```
+
+For a fresh clone, generate a new key into the current process environment:
+
+```powershell
+$env:GATEWAY_API_KEY = .venv/Scripts/python.exe -c "import secrets; print(secrets.token_urlsafe(32))"
+```
+
+Start the application from that same terminal. In Swagger, click **Authorize**
+and paste only the key value, then use **Try it out**. Other clients must send:
+
+```text
+X-API-Key: YOUR_KEY_VALUE
+```
+
+Share the key privately with authorized testers. This is a shared demo key,
+not a user account or expiring token; replacing it in the server environment and
+restarting revokes the old key for everyone. Do not embed it in a frontend build,
+put it in a URL, or commit it. Use HTTPS for remote browser/API access or the
+encrypted SSH tunnel for local testing. API-key support does not configure HTTPS.
+
 PostgreSQL audit logging is temporarily **disabled by default**. Both processing
 endpoints run without a database and no audit records are saved in this mode.
 `GET /` reports `audit_logging: "disabled"` or `"enabled"` (configuration, not DB health).
@@ -153,8 +187,8 @@ time includes the initial audit write but excludes the final audit write.
 
 No clinical text, masked text, original values, token mappings, unresolved-token
 contents, caller headers, free-text project names, or exception messages are
-stored. Caller authentication is not implemented yet, so these events do not
-identify a verified researcher. Health checks, documentation, unmatched paths,
+stored. A shared API key authorizes calls but does not identify an individual
+researcher. Health checks, documentation, unmatched paths,
 and unsupported HTTP methods are outside the processing-endpoint audit scope.
 
 When enabled, each `/analyze` or `/simulate` request writes `started` before processing and

@@ -36,10 +36,13 @@ def synthetic_detection(text):
 
 class AuditRouteTests(unittest.TestCase):
     def setUp(self):
+        self.auth_environment = patch.dict(os.environ, {"GATEWAY_API_KEY": "test-key-" + "a" * 32})
+        self.auth_environment.start()
+        self.addCleanup(self.auth_environment.stop)
         self.original_store = app.state.audit_store
         self.store = MemoryAuditStore()
         app.state.audit_store = self.store
-        self.client = TestClient(app)
+        self.client = TestClient(app, headers={"X-API-Key": "test-key-" + "a" * 32})
         self.detector = patch("app.main.detect_phi", side_effect=synthetic_detection)
         self.detector.start()
 

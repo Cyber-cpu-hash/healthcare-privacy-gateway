@@ -11,6 +11,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.responses import JSONResponse
 
 from app.audit import AuditEvent, AuditUnavailable
+from app.auth import verify_api_key
 
 
 def record_decision(request: Request | None, entities: list, action: str):
@@ -28,6 +29,11 @@ class AuditedRoute(APIRoute):
             started = perf_counter()
             store = request.app.state.audit_store
             headers = {"X-Request-ID": str(request_id)}
+            # Authenticate before parsing clinical input or attempting DB writes.
+            try:
+                verify_api_key(request.headers.get("X-API-Key"))
+            except HTTPException as exc:
+                return JSONResponse({"detail": exc.detail}, status_code=exc.status_code, headers=headers)
             try:
                 await run_in_threadpool(store.write, AuditEvent(
                     request_id=request_id, endpoint=self.path, event_type="started",
