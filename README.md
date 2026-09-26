@@ -4,6 +4,10 @@ Local prototype for synthetic or already de-identified clinical notes.
 
 For AWS EC2 deployment, see [the Ubuntu EC2 setup](deploy/ec2/README.md).
 
+Security events are logged separately from optional PostgreSQL auditing; see
+[security-event logging](deploy/ec2/SECURITY-LOGGING.md) for events, privacy rules,
+log locations, and rotation. API keys and clinical text are excluded.
+
 ## Run
 
 `/analyze` and `/simulate` require an API key in the `X-API-Key` header.

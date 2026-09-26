@@ -20,6 +20,7 @@ from app.audit import DisabledAuditStore, create_audit_store
 from app.audit_route import AuditedRoute, record_decision
 from app.auth import api_key_header
 from app.request_limits import RequestLimiter, RequestLimitsMiddleware
+from app.security_events import SecurityEventsMiddleware
 
 
 app = FastAPI(
@@ -30,6 +31,7 @@ app = FastAPI(
 app.state.audit_store = create_audit_store()
 app.state.request_limiter = RequestLimiter.from_environment()
 app.add_middleware(RequestLimitsMiddleware)
+app.add_middleware(SecurityEventsMiddleware)
 processing = APIRouter(
     route_class=AuditedRoute,
     dependencies=[Security(api_key_header)],

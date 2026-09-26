@@ -15,7 +15,9 @@ Environment=HOME=/var/lib/healthcare-gateway
 Environment=XDG_CACHE_HOME=/var/cache/healthcare-gateway
 StateDirectory=healthcare-gateway
 CacheDirectory=healthcare-gateway
-ExecStart=/opt/healthcare-privacy-gateway/.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1 --no-access-log
+LogsDirectory=healthcare-gateway
+LogsDirectoryMode=0700
+ExecStart=/opt/healthcare-privacy-gateway/.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1 --no-access-log --proxy-headers --forwarded-allow-ips=127.0.0.1
 Restart=on-failure
 RestartSec=5
 TimeoutStopSec=30

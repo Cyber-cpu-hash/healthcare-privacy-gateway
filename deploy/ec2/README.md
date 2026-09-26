@@ -6,6 +6,8 @@ Use synthetic or already de-identified notes. A gateway hosted in AWS receives
 the original input in AWS before masking; this is different from the original
 hospital-local privacy boundary.
 
+For public access with Nginx and a trusted certificate, see [HTTPS setup](HTTPS.md).
+
 ## 1. Create the instance
 
 In the AWS EC2 console, choose a region, then Launch instance:

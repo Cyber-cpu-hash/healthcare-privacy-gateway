@@ -1,0 +1,29 @@
+# Replace PUBLIC_IP with the validated public IPv4 address.
+server {
+    listen 80 default_server;
+    server_name PUBLIC_IP;
+    server_tokens off;
+    access_log off;
+    error_log /var/log/nginx/healthcare-gateway-error.log crit;
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/letsencrypt;
+        default_type text/plain;
+        try_files $uri =404;
+    }
+    location / {
+        return 308 https://PUBLIC_IP$request_uri;
+    }
+}
+
+# IP-address clients may omit SNI, so the certificate must be on the default server.
+server {
+    listen 443 ssl default_server;
+    server_name PUBLIC_IP;
+    ssl_certificate /etc/letsencrypt/live/PUBLIC_IP/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/PUBLIC_IP/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_cache shared:GatewayTLS:10m;
+    ssl_session_timeout 1d;
+    ssl_session_tickets off;
+    include /etc/nginx/snippets/healthcare-gateway-proxy.conf;
+}

@@ -91,8 +91,9 @@ class RequestLimitsMiddleware:
 
         api_key = request.headers.get("X-API-Key")
         try:
-            verify_api_key(api_key)
+            request.state.security_tester = verify_api_key(api_key)
         except HTTPException as exc:
+            request.state.security_failure = "authentication_failed" if exc.status_code == 401 else "authentication_unconfigured"
             await reject(exc.status_code, exc.detail)
             return
 
@@ -111,6 +112,7 @@ class RequestLimitsMiddleware:
         denial = limiter.admit(api_key)
         if denial:
             status, retry_after = denial
+            request.state.security_failure = "rate_limited" if status == 429 else "capacity_exceeded"
             await reject(status, "Rate limit exceeded" if status == 429 else "Processing capacity is full", retry_after)
             return
 
