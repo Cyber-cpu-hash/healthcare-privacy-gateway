@@ -9,6 +9,11 @@ upload timeouts/disconnects, unsupported encoding, validation failures, rate lim
 capacity rejection, missing routes/wrong methods, policy blocks, processing errors,
 and audit-store failures. Successful routine requests are not security events.
 
+`authentication_rate_limited` records throttled failed-key attempts. Missing,
+duplicate, oversized and incorrect keys share a 20-failure/IP/60-second fixed
+window by default; subsequent failures return 429 with `Retry-After`. No submitted
+key or key hash is logged. Valid keys remain usable from the same IP.
+
 Each app event includes UTC time, event type, server-generated request ID, a known
 endpoint label (unknown paths become `other`), HTTP status, duration, client IP,
 and authenticated tester label when available. It excludes raw API keys, key

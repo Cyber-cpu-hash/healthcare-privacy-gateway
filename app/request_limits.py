@@ -4,7 +4,7 @@ import hashlib
 import math
 import os
 import threading
-from collections import deque
+from collections import OrderedDict, deque
 from time import monotonic
 from uuid import uuid4
 
@@ -27,7 +27,8 @@ class RequestLimiter:
     """Shared by both endpoints; counters belong to one server process."""
 
     def __init__(self, max_body_bytes=102400, requests_per_minute=10,
-                 max_concurrent=2, body_timeout_seconds=15, clock=monotonic):
+                 max_concurrent=2, body_timeout_seconds=15, clock=monotonic,
+                 auth_failures_per_minute=20, max_auth_clients=4096):
         self.max_body_bytes = max_body_bytes
         self.requests_per_minute = requests_per_minute
         self.max_concurrent = max_concurrent
@@ -36,6 +37,9 @@ class RequestLimiter:
         self._lock = threading.Lock()
         self._requests = {}
         self._active = 0
+        self.auth_failures_per_minute = auth_failures_per_minute
+        self.max_auth_clients = max_auth_clients
+        self._auth_failures = OrderedDict()
 
     @classmethod
     def from_environment(cls):
@@ -44,7 +48,28 @@ class RequestLimiter:
             requests_per_minute=positive_integer("API_RATE_LIMIT_PER_MINUTE", 10),
             max_concurrent=positive_integer("MAX_CONCURRENT_REQUESTS", 2),
             body_timeout_seconds=positive_integer("REQUEST_BODY_TIMEOUT_SECONDS", 15),
+            auth_failures_per_minute=positive_integer("AUTH_FAILURES_PER_MINUTE", 20),
         )
+
+    def record_auth_failure(self, client):
+        """Bounded per-IP fixed windows; successful keys are never blocked here."""
+        with self._lock:
+            now = self.clock()
+            while self._auth_failures:
+                first = next(iter(self._auth_failures))
+                if self._auth_failures[first][0] > now:
+                    break
+                self._auth_failures.popitem(last=False)
+            if client not in self._auth_failures:
+                if len(self._auth_failures) >= self.max_auth_clients:
+                    # Fail closed for new invalid clients rather than evict active windows.
+                    return max(1, math.ceil(next(iter(self._auth_failures.values()))[0] - now))
+                self._auth_failures[client] = [now + 60, 0]
+            window = self._auth_failures[client]
+            if window[1] >= self.auth_failures_per_minute:
+                return max(1, math.ceil(window[0] - now))
+            window[1] += 1
+            return None
 
     def admit(self, api_key):
         key_id = hashlib.sha256(api_key.encode("utf-8")).digest()
@@ -89,16 +114,32 @@ class RequestLimitsMiddleware:
                 headers["Retry-After"] = str(retry_after)
             await JSONResponse({"detail": detail}, status_code=status, headers=headers)(scope, receive, send)
 
-        api_key = request.headers.get("X-API-Key")
+        api_keys = request.headers.getlist("X-API-Key")
+        api_key = api_keys[0] if len(api_keys) == 1 else None
         try:
+            if len(api_keys) > 1:
+                raise HTTPException(status_code=401, detail="Missing or invalid API key")
             request.state.security_tester = verify_api_key(api_key)
         except HTTPException as exc:
             request.state.security_failure = "authentication_failed" if exc.status_code == 401 else "authentication_unconfigured"
+            if exc.status_code == 401:
+                # Use the ASGI peer identity; never trust arbitrary forwarded headers here.
+                client = request.client.host if request.client else "unknown"
+                retry_after = limiter.record_auth_failure(client)
+                if retry_after is not None:
+                    request.state.security_failure = "authentication_rate_limited"
+                    await reject(429, "Too many failed authentication attempts", retry_after)
+                    return
             await reject(exc.status_code, exc.detail)
             return
 
         if request.headers.get("Content-Encoding", "identity").lower() != "identity":
             await reject(415, "Compressed request bodies are not supported")
+            return
+        content_types = request.headers.getlist("Content-Type")
+        if len(content_types) != 1 or content_types[0].split(";", 1)[0].strip().lower() != "application/json":
+            request.state.security_failure = "unsupported_media_type"
+            await reject(415, "Content-Type must be application/json")
             return
         lengths = request.headers.getlist("Content-Length")
         if lengths:

@@ -5,8 +5,8 @@ including `X-API-Key`, to FastAPI. Each tester still uses their own key.
 
 ## Current demo deployment
 
-- Public Swagger UI: https://34.212.20.241/docs
-- API base URL: https://34.212.20.241
+- Public Swagger UI: https://44.252.14.58/docs
+- API base URL: https://44.252.14.58
 - HTTP redirects to HTTPS except for the certificate validation path.
 - Nginx listens on 80/443; FastAPI remains on loopback port 8000.
 - Certbot snap manages the six-day IP certificate. The deployment hook reloads

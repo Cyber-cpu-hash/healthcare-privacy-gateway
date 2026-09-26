@@ -7,6 +7,7 @@ the original input in AWS before masking; this is different from the original
 hospital-local privacy boundary.
 
 For public access with Nginx and a trusted certificate, see [HTTPS setup](HTTPS.md).
+For repeatable protection tests and upkeep, see [server maintenance](MAINTENANCE.md).
 
 ## 1. Create the instance
 

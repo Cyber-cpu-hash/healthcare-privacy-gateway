@@ -114,7 +114,7 @@ class StreamLimitTests(unittest.IsolatedAsyncioTestCase):
         limiter = RequestLimiter(max_body_bytes=10, body_timeout_seconds=0.02)
         scope = {
             "type": "http", "method": "POST", "path": "/analyze", "query_string": b"",
-            "headers": [(b"x-api-key", KEY.encode()), *extra_headers],
+            "headers": [(b"x-api-key", KEY.encode()), (b"content-type", b"application/json"), *extra_headers],
             "app": SimpleNamespace(state=SimpleNamespace(request_limiter=limiter)),
         }
         sent = []

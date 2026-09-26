@@ -10,7 +10,39 @@ log locations, and rotation. API keys and clinical text are excluded.
 
 ## Run
 
+Processing endpoints require `Content-Type: application/json` (an optional charset
+parameter is accepted). Missing or other media types return 415. Unknown request
+fields are rejected. Invalid field values return a generic 422 without echoing
+input and produce a sanitized security event.
+
+- `text`: strict string, 1–20,000 characters, not whitespace-only.
+- `research_project`: optional/null, otherwise 1–64 ASCII letters, numbers,
+  underscores or hyphens, e.g. `study-2026_01`. This is an identifier, not a free-text
+  title or authorization decision; it is currently unused by processing.
+- `simulated_response`: optional/null or a strict string up to 20,000 characters.
+  Empty responses remain valid for simulation.
+
+Text fields reject Unicode control characters (except tab, CR and LF) and lone
+surrogates. Clinical Unicode, punctuation, and whitespace are preserved exactly;
+no stripping or normalization changes PHI offsets. Code-like strings remain inert
+data. These rules do not replace safe frontend rendering, parameterized SQL, or
+future LLM prompt-injection defenses. The 100 KiB overall body limit still applies.
+
 `/analyze` and `/simulate` require an API key in the `X-API-Key` header.
+Only one `X-API-Key` header is accepted, with a maximum value length of 128 UTF-8
+bytes. Duplicate or oversized keys return a generic 401. Missing, malformed and
+incorrect keys count toward a per-IP failure quota: the first 20 failures in a
+60-second fixed window return 401; subsequent failures return 429 with
+`Retry-After`. Set `AUTH_FAILURES_PER_MINUTE` to change this default. Valid keys
+still work from that IP and retain their own processing quotas. Server-side auth
+configuration errors return 503 without consuming failure quotas.
+
+Failure counters reset on process restart, apply to both processing endpoints,
+and track at most 4,096 IPs per worker. When full, new invalid clients receive 429
+until an entry expires. The app uses its ASGI client address; the EC2 Nginx proxy
+overwrites forwarded headers, and Uvicorn trusts only loopback proxies. These
+application controls do not prevent network-level denial-of-service attacks.
+
 Set `GATEWAY_API_KEY` in the server environment to a random secret of at least
 32 characters. Missing configuration returns 503; missing/incorrect client keys
 return 401. Authentication is checked before request-body parsing and audit writes.
