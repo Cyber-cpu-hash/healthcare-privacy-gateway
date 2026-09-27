@@ -8,6 +8,9 @@ hospital-local privacy boundary.
 
 For public access with Nginx and a trusted certificate, see [HTTPS setup](HTTPS.md).
 For repeatable protection tests and upkeep, see [server maintenance](MAINTENANCE.md).
+The current EC2 deployment has local PostgreSQL auditing enabled; follow
+[PostgreSQL operations](POSTGRESQL.md) for its configuration and queries. The
+optional database-free instructions below remain useful for a fresh prototype.
 
 ## 1. Create the instance
 

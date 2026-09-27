@@ -62,6 +62,8 @@ class AuditRouteTests(unittest.TestCase):
         }, headers={"X-Request-ID": "PRIVATE_HEADER"})
         self.assertEqual(response.status_code, 200)
         start, finish = self.store.events
+        self.assertEqual(start.tester_id, "legacy")
+        self.assertEqual(finish.tester_id, "legacy")
         self.assertEqual(start.event_type, "started")
         self.assertEqual(finish.event_type, "completed")
         self.assertEqual(start.request_id, finish.request_id)

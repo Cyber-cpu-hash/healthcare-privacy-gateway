@@ -11,7 +11,7 @@ including `X-API-Key`, to FastAPI. Each tester still uses their own key.
 - Nginx listens on 80/443; FastAPI remains on loopback port 8000.
 - Certbot snap manages the six-day IP certificate. The deployment hook reloads
   Nginx after renewal. Keep port 80 reachable for certificate validation.
-- All three existing tester keys work with `X-API-Key`; PostgreSQL stays disabled.
+- All three existing tester keys work with `X-API-Key`; PostgreSQL auditing is enabled.
 
 This URL depends on retaining the same EC2 public IP. Always send API keys directly
 to the HTTPS URL, not the HTTP redirect URL.

@@ -65,7 +65,7 @@ upgrades: review their security advisories and test dependency updates separatel
 - Weekly while in use: security logs, failed services, pending updates/reboot,
   renewal and rotation timer status, AWS security-group rules, unused tester keys.
 - After deployment: run tests and retain a recoverable previous release.
-- Back up configuration, keys, and any future database to an access-controlled
+- Back up configuration, keys, and the audit database to an access-controlled
   location separate from this instance. Existing local rollback archives do not
   protect against instance or disk loss; test restoration before relying on backups.
 
@@ -73,6 +73,7 @@ IP certificates last six days. Keep EC2 reachable on port 80 for automatic renew
 After a long shutdown, check expiry and renew before testing. Consider a stable
 address to avoid repeating the IP certificate migration. No external uptime,
 disk-space alerts, off-instance backup, or managed dependency scanner is configured
-by these checks; the existing timers cover updates, certificates, and log rotation.
+by these checks; timers now cover updates, certificates, log rotation, and daily
+local PostgreSQL backups. See [database operations](POSTGRESQL.md) for restore details.
 
 Reference: [Ubuntu automatic security updates](https://ubuntu.com/server/docs/how-to/software/automatic-updates/).

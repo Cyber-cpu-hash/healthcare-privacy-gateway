@@ -21,6 +21,7 @@ class AuditEvent:
     unresolved_token_count: int = 0
     duration_ms: int | None = None
     error_code: str | None = None
+    tester_id: str | None = None
 
 
 class DisabledAuditStore:
@@ -60,11 +61,11 @@ class PostgresAuditStore:
                 connection.execute(
                     """INSERT INTO gateway_audit.events
                     (request_id, endpoint, event_type, status_code, policy_action,
-                     entity_counts, unresolved_token_count, duration_ms, error_code)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+                     entity_counts, unresolved_token_count, duration_ms, error_code, tester_id)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
                     (event.request_id, event.endpoint, event.event_type,
                      event.status_code, event.policy_action, Jsonb(event.entity_counts),
-                     event.unresolved_token_count, event.duration_ms, event.error_code),
+                     event.unresolved_token_count, event.duration_ms, event.error_code, event.tester_id),
                 )
         except Exception:
             raise AuditUnavailable("Audit database unavailable") from None
@@ -72,9 +73,9 @@ class PostgresAuditStore:
     def initialize(self):
         """Explicit setup using an owner connection; never run on request paths."""
         try:
-            sql = (Path(__file__).parent.parent / "sql" / "001_audit.sql").read_text()
             with self._connect() as connection:
-                connection.execute(sql)
+                for migration in sorted((Path(__file__).parent.parent / "sql").glob("*.sql")):
+                    connection.execute(migration.read_text())
         except Exception:
             raise AuditUnavailable("Audit database initialization failed") from None
 

@@ -31,12 +31,13 @@ class AuditedRoute(APIRoute):
             headers = {"X-Request-ID": str(request_id)}
             # Authenticate before parsing clinical input or attempting DB writes.
             try:
-                verify_api_key(request.headers.get("X-API-Key"))
+                tester_id = verify_api_key(request.headers.get("X-API-Key"))
             except HTTPException as exc:
                 return JSONResponse({"detail": exc.detail}, status_code=exc.status_code, headers=headers)
             try:
                 await run_in_threadpool(store.write, AuditEvent(
                     request_id=request_id, endpoint=self.path, event_type="started",
+                    tester_id=tester_id,
                 ))
             except AuditUnavailable:
                 request.state.security_failure = "audit_unavailable"
@@ -69,6 +70,7 @@ class AuditedRoute(APIRoute):
                     unresolved_token_count=getattr(request.state, "audit_unresolved_count", 0),
                     duration_ms=max(0, round((perf_counter() - started) * 1000)),
                     error_code=error_code,
+                    tester_id=tester_id,
                 ))
             except AuditUnavailable:
                 request.state.security_failure = "audit_unavailable"

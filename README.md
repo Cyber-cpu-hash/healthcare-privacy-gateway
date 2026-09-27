@@ -90,8 +90,10 @@ and are not user accounts. Do not embed them in a frontend build,
 put it in a URL, or commit it. Use HTTPS for remote browser/API access or the
 encrypted SSH tunnel for local testing. API-key support does not configure HTTPS.
 
-PostgreSQL audit logging is temporarily **disabled by default**. Both processing
-endpoints run without a database and no audit records are saved in this mode.
+The deployed EC2 instance now has **PostgreSQL audit logging enabled**; see
+[database operation and querying](deploy/ec2/POSTGRESQL.md).
+For local development, audit logging remains **disabled by default**. Both processing
+endpoints run without a database and no audit records are saved in that mode.
 `GET /` reports `audit_logging: "disabled"` or `"enabled"` (configuration, not DB health).
 To enable PostgreSQL logging later, configure the database below, set
 `AUDIT_LOGGING_ENABLED=true` in the process environment, and restart the app.
@@ -270,8 +272,8 @@ time includes the initial audit write but excludes the final audit write.
 
 No clinical text, masked text, original values, token mappings, unresolved-token
 contents, caller headers, free-text project names, or exception messages are
-stored. A shared API key authorizes calls but does not identify an individual
-researcher. Health checks, documentation, unmatched paths,
+stored. The `tester_id` column contains the server-configured key label (for example,
+`tester-1`), not the key itself or proof of a person's identity. Health checks, documentation, unmatched paths,
 and unsupported HTTP methods are outside the processing-endpoint audit scope.
 
 When enabled, each `/analyze` or `/simulate` request writes `started` before processing and
@@ -291,7 +293,7 @@ recorded there. `GET /` remains a liveness check, not database readiness.
 Inspect recent metadata with an authorized database account:
 
 ```sql
-SELECT occurred_at, request_id, endpoint, event_type, policy_action,
+SELECT occurred_at, tester_id, request_id, endpoint, event_type, policy_action,
        entity_counts, status_code, duration_ms, error_code
 FROM gateway_audit.events
 ORDER BY occurred_at DESC
