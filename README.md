@@ -48,6 +48,28 @@ request's mapping. Clearing references is lifecycle cleanup, not secure memory
 erasure. Restored responses contain the original synthetic identifiers and
 are intended for the local caller only.
 
+## Local Policy LLM (optional, off by default)
+
+`app/policy_llm.py` asks a local model (Ollama, default `qwen3:8b`) to suggest
+ALLOW, MASK, or BLOCK for each note. The rules decision is the floor: the final
+action is the stricter of the two, so the model can escalate but never loosen.
+When enabled, any error, timeout, or malformed reply fails closed to BLOCK.
+Only loopback addresses are accepted and system proxies are bypassed, so note
+text never leaves the machine. Nothing from the model is logged.
+
+Install [Ollama](https://ollama.com/download), then:
+
+```powershell
+ollama pull qwen3:8b
+.venv/Scripts/python.exe -B scripts/try_policy_llm.py   # practice run, synthetic notes
+$env:POLICY_LLM_ENABLED = '1'                            # turn it on for the gateway
+```
+
+Optional settings: `OLLAMA_URL` (default `http://127.0.0.1:11434`),
+`POLICY_LLM_MODEL`, `POLICY_LLM_TIMEOUT` (seconds, default 60). `/analyze`
+responses add `llm_action`, `llm_categories`, and `llm_reason` when enabled.
+Unit tests mock the model and need no Ollama install.
+
 ## Tests
 
 ```powershell

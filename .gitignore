@@ -20,3 +20,6 @@ app/__*
 test/__*
 __pycache__/
 *.pyc
+
+# Python virtual environment
+.venv/
