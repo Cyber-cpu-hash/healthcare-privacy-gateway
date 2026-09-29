@@ -151,7 +151,7 @@ sudo install -m 644 deploy/ec2/healthcare-gateway.service /etc/systemd/system/he
 sudo systemctl daemon-reload
 sudo systemctl enable --now healthcare-gateway
 sudo systemctl status healthcare-gateway --no-pager
-curl --fail http://127.0.0.1:8000/
+curl --fail http://127.0.0.1:8000/health
 ```
 
 If startup fails, inspect `sudo journalctl -u healthcare-gateway -n 50 --no-pager`.
@@ -172,7 +172,7 @@ Open http://127.0.0.1:8000/docs on your PC, click **Authorize**, paste the API-k
 value, and submit a synthetic `/simulate`
 request. Expect a restored result. With audit logging enabled, also expect two
 rows in `gateway_audit.events` with the response's `X-Request-ID`; with it disabled,
-no rows are saved. `GET /` reports the configured audit mode.
+no rows are saved. `GET /health` reports application liveness without exposing audit configuration.
 Missing or invalid client keys return 401. An unconfigured server key returns
 503 with an authentication-configuration message. When audit logging is enabled,
 a 503 audit-database message means the audit database connection, driver,

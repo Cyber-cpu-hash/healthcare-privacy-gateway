@@ -120,7 +120,7 @@ class AuditRouteTests(unittest.TestCase):
 
     def test_health_check_does_not_require_audit_database(self):
         app.state.audit_store = MemoryAuditStore(fail_on=1)
-        self.assertEqual(self.client.get("/").status_code, 200)
+        self.assertEqual(self.client.get("/health").status_code, 200)
         self.assertEqual(app.state.audit_store.calls, 0)
 
     def test_disabled_mode_processes_both_routes_without_database_writes(self):
@@ -131,7 +131,7 @@ class AuditRouteTests(unittest.TestCase):
                 response = self.client.post(endpoint, json={"text": "Alice"})
                 self.assertEqual(response.status_code, 200)
                 self.assertIn("X-Request-ID", response.headers)
-            self.assertEqual(self.client.get("/").json()["audit_logging"], "disabled")
+            self.assertEqual(self.client.get("/health").json(), {"status": "running"})
             write.assert_not_called()
 
     def test_disabled_mode_preserves_block_policy_and_validation(self):

@@ -16,11 +16,12 @@ from app.hcs_classifier import classify_hcs
 
 from app.policy_engine import evaluate_policy
 from app.masking import mask_phi_with_mapping, restore_phi
-from app.audit import DisabledAuditStore, create_audit_store
+from app.audit import create_audit_store
 from app.audit_route import AuditedRoute, record_decision
 from app.auth import api_key_header
 from app.request_limits import RequestLimiter, RequestLimitsMiddleware
 from app.security_events import SecurityEventsMiddleware
+from app.frontend import frontend
 
 
 app = FastAPI(
@@ -38,13 +39,16 @@ processing = APIRouter(
 )
 
 
-@app.get("/")
+@app.get("/", include_in_schema=False)
+async def landing_page(request: Request):
+    return await frontend.get_response('landing.html', request.scope)
+
+
+@app.get("/health")
 def health_check():
 
     return {
         "status": "running",
-        "service": "Healthcare Privacy Gateway",
-        "audit_logging": "disabled" if isinstance(app.state.audit_store, DisabledAuditStore) else "enabled",
     }
 
 
@@ -125,3 +129,4 @@ def simulate_request(request: SimulationRequest, http_request: Request = None):
 
 
 app.include_router(processing)
+app.mount('/app', frontend, name='frontend')

@@ -42,7 +42,7 @@ def main():
         if actual != expected:
             raise RuntimeError(f'{label}: expected {expected}, received {actual}')
 
-    expect(call('/')[0], 200, 'trusted TLS and health')
+    expect(call('/health')[0], 200, 'trusted TLS and health')
     expect(call('/docs')[0], 200, 'Swagger')
     expect(call('/analyze', data=note)[0], 401, 'missing key')
     expect(call('/simulate', key='invalid-test-key', data=note)[0], 401, 'invalid key')
