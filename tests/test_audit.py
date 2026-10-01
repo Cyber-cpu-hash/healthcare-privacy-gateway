@@ -9,8 +9,9 @@ from uuid import UUID, uuid4
 
 from fastapi.testclient import TestClient
 
-from app.audit import AuditEvent, AuditUnavailable, PostgresAuditStore
+from app.audit import AuditEvent, AuditUnavailable, DisabledAuditStore, PostgresAuditStore, create_audit_store
 from app.main import app
+from app.request_limits import RequestLimiter
 
 
 class MemoryAuditStore:
@@ -36,10 +37,16 @@ def synthetic_detection(text):
 
 class AuditRouteTests(unittest.TestCase):
     def setUp(self):
+        original_limiter = app.state.request_limiter
+        app.state.request_limiter = RequestLimiter()
+        self.addCleanup(setattr, app.state, "request_limiter", original_limiter)
+        self.auth_environment = patch.dict(os.environ, {"GATEWAY_API_KEY": "test-key-" + "a" * 32})
+        self.auth_environment.start()
+        self.addCleanup(self.auth_environment.stop)
         self.original_store = app.state.audit_store
         self.store = MemoryAuditStore()
         app.state.audit_store = self.store
-        self.client = TestClient(app)
+        self.client = TestClient(app, headers={"X-API-Key": "test-key-" + "a" * 32})
         self.detector = patch("app.main.detect_phi", side_effect=synthetic_detection)
         self.detector.start()
 
@@ -55,6 +62,8 @@ class AuditRouteTests(unittest.TestCase):
         }, headers={"X-Request-ID": "PRIVATE_HEADER"})
         self.assertEqual(response.status_code, 200)
         start, finish = self.store.events
+        self.assertEqual(start.tester_id, "legacy")
+        self.assertEqual(finish.tester_id, "legacy")
         self.assertEqual(start.event_type, "started")
         self.assertEqual(finish.event_type, "completed")
         self.assertEqual(start.request_id, finish.request_id)
@@ -111,11 +120,48 @@ class AuditRouteTests(unittest.TestCase):
 
     def test_health_check_does_not_require_audit_database(self):
         app.state.audit_store = MemoryAuditStore(fail_on=1)
-        self.assertEqual(self.client.get("/").status_code, 200)
+        self.assertEqual(self.client.get("/health").status_code, 200)
         self.assertEqual(app.state.audit_store.calls, 0)
+
+    def test_disabled_mode_processes_both_routes_without_database_writes(self):
+        with patch.dict(os.environ, {"AUDIT_LOGGING_ENABLED": "false", "DATABASE_URL": "unused"}):
+            app.state.audit_store = create_audit_store()
+        with patch.object(PostgresAuditStore, "write") as write:
+            for endpoint in ("/analyze", "/simulate"):
+                response = self.client.post(endpoint, json={"text": "Alice"})
+                self.assertEqual(response.status_code, 200)
+                self.assertIn("X-Request-ID", response.headers)
+            self.assertEqual(self.client.get("/health").json(), {"status": "running"})
+            write.assert_not_called()
+
+    def test_disabled_mode_preserves_block_policy_and_validation(self):
+        app.state.audit_store = DisabledAuditStore()
+        response = self.client.post("/simulate", json={"text": "Alice has depression"})
+        self.assertEqual(response.json()["policy_action"], "BLOCK")
+        self.assertIsNone(response.json()["restored_text"])
+        self.assertEqual(self.client.post("/simulate", json={}).status_code, 422)
 
 
 class AuditStoreTests(unittest.TestCase):
+    def test_audit_configuration(self):
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertIsInstance(create_audit_store(), DisabledAuditStore)
+        with patch.dict(os.environ, {"AUDIT_LOGGING_ENABLED": "true"}):
+            self.assertIsInstance(create_audit_store(), PostgresAuditStore)
+        with patch.dict(os.environ, {"AUDIT_LOGGING_ENABLED": "typo"}):
+            with self.assertRaises(ValueError):
+                create_audit_store()
+
+    def test_connect_does_not_print_credentials(self):
+        driver = ModuleType("psycopg")
+        driver.connect = MagicMock()
+        with patch.dict(sys.modules, {"psycopg": driver}):
+            with patch.dict(os.environ, {"DATABASE_URL": "postgresql://user:SECRET@localhost/test"}):
+                with patch("builtins.print") as output:
+                    PostgresAuditStore()._connect()
+        output.assert_not_called()
+        driver.connect.assert_called_once()
+
     def test_insert_is_parameterized_and_connection_scope_commits(self):
         # A tiny driver adapter stand-in allows unit tests before installation.
         json_module = ModuleType("psycopg.types.json")

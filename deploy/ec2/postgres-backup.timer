@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily gateway audit database backup
+
+[Timer]
+OnCalendar=*-*-* 03:00:00 UTC
+Persistent=true
+RandomizedDelaySec=15min
+
+[Install]
+WantedBy=timers.target

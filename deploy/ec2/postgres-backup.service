@@ -1,0 +1,7 @@
+[Unit]
+Description=Back up gateway audit database locally
+After=postgresql.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/healthcare-gateway-postgres-backup

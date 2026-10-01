@@ -1,4 +1,4 @@
-from fastapi import APIRouter, FastAPI, Request
+from fastapi import APIRouter, FastAPI, Request, Security
 
 from app.models import (
     ClinicalRequest,
@@ -17,8 +17,12 @@ from app.hcs_classifier import classify_hcs
 from app.policy_engine import evaluate_policy
 from app.policy_llm import get_advice, stricter
 from app.masking import mask_phi_with_mapping, restore_phi
-from app.audit import PostgresAuditStore
+from app.audit import create_audit_store
 from app.audit_route import AuditedRoute, record_decision
+from app.auth import api_key_header
+from app.request_limits import RequestLimiter, RequestLimitsMiddleware
+from app.security_events import SecurityEventsMiddleware
+from app.frontend import frontend
 
 
 app = FastAPI(
@@ -26,16 +30,26 @@ app = FastAPI(
     description="PHI detection and HCS classification gateway",
     version="0.2.0"
 )
-app.state.audit_store = PostgresAuditStore()
-processing = APIRouter(route_class=AuditedRoute)
+app.state.audit_store = create_audit_store()
+app.state.request_limiter = RequestLimiter.from_environment()
+app.add_middleware(RequestLimitsMiddleware)
+app.add_middleware(SecurityEventsMiddleware)
+processing = APIRouter(
+    route_class=AuditedRoute,
+    dependencies=[Security(api_key_header)],
+)
 
 
-@app.get("/")
+@app.get("/", include_in_schema=False)
+async def landing_page(request: Request):
+    return await frontend.get_response('landing.html', request.scope)
+
+
+@app.get("/health")
 def health_check():
 
     return {
         "status": "running",
-        "service": "Healthcare Privacy Gateway"
     }
 
 
@@ -125,3 +139,4 @@ def simulate_request(request: SimulationRequest, http_request: Request = None):
 
 
 app.include_router(processing)
+app.mount('/app', frontend, name='frontend')

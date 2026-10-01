@@ -1,0 +1,6 @@
+[Unit]
+Description=Rotate gateway Nginx security events
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/logrotate --state /var/lib/logrotate/healthcare-gateway.status /etc/healthcare-gateway-security-logrotate.conf

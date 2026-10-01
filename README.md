@@ -2,9 +2,115 @@
 
 Local prototype for synthetic or already de-identified clinical notes.
 
+Open `/app/` on your gateway to use the research workspace. The UI supports PHI
+analysis and local round-trip simulation with a tester API key. It is served by
+FastAPI with no separate frontend server, build step, external assets, or analytics.
+Keys and notes stay in page memory, never browser storage; leaving/reloading clears
+them. End session or five minutes of inactivity clears the key, inputs, and results;
+late responses cannot repopulate a cleared session. Browser cleanup does not revoke
+the tester key or undo a request already received by the server. Revealed keys hide
+after ten seconds or when the window loses focus. Notes and simulated responses
+are capped at 20,000 Unicode characters; oversized pastes are rejected.
+Run browser-logic regression tests with `node tests/frontend_security.test.cjs`.
+All result strings are rendered as text, not HTML. A restrictive Content
+Security Policy permits only same-origin assets and API calls. The root `/` serves the landing page; `/health` returns minimal liveness JSON; `/docs` remains the API documentation.
+
+For AWS EC2 deployment, see [the Ubuntu EC2 setup](deploy/ec2/README.md).
+
+Security events are logged separately from optional PostgreSQL auditing; see
+[security-event logging](deploy/ec2/SECURITY-LOGGING.md) for events, privacy rules,
+log locations, and rotation. API keys and clinical text are excluded.
+
 ## Run
 
-Configure PostgreSQL audit logging using the setup below before processing notes.
+Processing endpoints require `Content-Type: application/json` (an optional charset
+parameter is accepted). Missing or other media types return 415. Unknown request
+fields are rejected. Invalid field values return a generic 422 without echoing
+input and produce a sanitized security event.
+
+- `text`: strict string, 1–20,000 characters, not whitespace-only.
+- `research_project`: optional/null, otherwise 1–64 ASCII letters, numbers,
+  underscores or hyphens, e.g. `study-2026_01`. This is an identifier, not a free-text
+  title or authorization decision; it is currently unused by processing.
+- `simulated_response`: optional/null or a strict string up to 20,000 characters.
+  Empty responses remain valid for simulation.
+
+Text fields reject Unicode control characters (except tab, CR and LF) and lone
+surrogates. Clinical Unicode, punctuation, and whitespace are preserved exactly;
+no stripping or normalization changes PHI offsets. Code-like strings remain inert
+data. These rules do not replace safe frontend rendering, parameterized SQL, or
+future LLM prompt-injection defenses. The 100 KiB overall body limit still applies.
+
+`/analyze` and `/simulate` require an API key in the `X-API-Key` header.
+Only one `X-API-Key` header is accepted, with a maximum value length of 128 UTF-8
+bytes. Duplicate or oversized keys return a generic 401. Missing, malformed and
+incorrect keys count toward a per-IP failure quota: the first 20 failures in a
+60-second fixed window return 401; subsequent failures return 429 with
+`Retry-After`. Set `AUTH_FAILURES_PER_MINUTE` to change this default. Valid keys
+still work from that IP and retain their own processing quotas. Server-side auth
+configuration errors return 503 without consuming failure quotas.
+
+Failure counters reset on process restart, apply to both processing endpoints,
+and track at most 4,096 IPs per worker. When full, new invalid clients receive 429
+until an entry expires. The app uses its ASGI client address; the EC2 Nginx proxy
+overwrites forwarded headers, and Uvicorn trusts only loopback proxies. These
+application controls do not prevent network-level denial-of-service attacks.
+
+Set `GATEWAY_API_KEY` in the server environment to a random secret of at least
+32 characters. Missing configuration returns 503; missing/incorrect client keys
+return 401. Authentication is checked before request-body parsing and audit writes.
+Rejected authentication attempts do not currently produce database audit records.
+Health (`/`), Swagger (`/docs`), and the OpenAPI schema remain public.
+
+A demo key generated for this working copy is stored in
+`.secrets/gateway-api.env` (Git-ignored and excluded from deployment archives).
+To load that key in PowerShell without displaying it:
+
+```powershell
+$env:GATEWAY_API_KEY = (Get-Content .secrets/gateway-api.env | Where-Object { $_.StartsWith('GATEWAY_API_KEY=') }).Substring(16)
+```
+
+For a fresh clone, generate a new key into the current process environment:
+
+```powershell
+$env:GATEWAY_API_KEY = .venv/Scripts/python.exe -c "import secrets; print(secrets.token_urlsafe(32))"
+```
+
+Start the application from that same terminal. In Swagger, click **Authorize**
+and paste only the key value, then use **Try it out**. Other clients must send:
+
+```text
+X-API-Key: YOUR_KEY_VALUE
+```
+
+For separate tester keys, set `GATEWAY_API_KEYS` to a JSON object mapping tester
+names to unique random secrets of at least 32 characters. This replaces the legacy
+`GATEWAY_API_KEY` setting completely. Empty, malformed, short, or duplicate-key
+configuration returns 503. Each key has its own 10-request/minute quota; the
+two-request concurrency limit remains shared by all testers.
+
+This deployment's three keys are stored locally in Git-ignored
+`.secrets/tester-keys/tester-1.txt`, `tester-2.txt`, and `tester-3.txt`.
+Give each tester only their own file privately. To load all keys for local testing:
+
+```powershell
+$env:GATEWAY_API_KEYS = Get-Content .secrets/tester-keys/keys.json -Raw
+```
+
+Remove a tester's entry or replace its secret and restart the service to revoke
+that key without changing other testers' keys. Keys do not expire automatically
+and are not user accounts. Do not embed them in a frontend build,
+put it in a URL, or commit it. Use HTTPS for remote browser/API access or the
+encrypted SSH tunnel for local testing. API-key support does not configure HTTPS.
+
+The deployed EC2 instance now has **PostgreSQL audit logging enabled**; see
+[database operation and querying](deploy/ec2/POSTGRESQL.md).
+For local development, audit logging remains **disabled by default**. Both processing
+endpoints run without a database and no audit records are saved in that mode.
+`GET /health` returns `{"status":"running"}`. It is a liveness check, not a database-readiness check.
+To enable PostgreSQL logging later, configure the database below, set
+`AUDIT_LOGGING_ENABLED=true` in the process environment, and restart the app.
+To explicitly disable it, set `AUDIT_LOGGING_ENABLED=false` and restart.
 The application reads `DATABASE_URL` from the process environment. It does not
 automatically load `.env`.
 
@@ -16,6 +122,39 @@ Open http://127.0.0.1:8000/docs. `/analyze` detects, masks, and classifies a not
 `/simulate` demonstrates restoration entirely locally; it does not call an LLM.
 
 ## Local round trip
+
+### Request limits
+
+Both processing endpoints share these limits:
+
+| Setting | Default | Rejection |
+| --- | --- | --- |
+| `MAX_REQUEST_BODY_BYTES` | 102400 bytes (100 KiB), entire JSON body | 413 |
+| `API_RATE_LIMIT_PER_MINUTE` | 10 authenticated requests per key in a rolling 60 seconds | 429 |
+| `MAX_CONCURRENT_REQUESTS` | 2 requests total, including upload and audit writes | 503 |
+| `REQUEST_BODY_TIMEOUT_SECONDS` | 15 seconds for the entire body upload | 408 |
+
+Configure positive integer values in the server environment and restart to apply.
+Requests are rejected immediately when capacity is full; no processing queue is
+created. Rate and capacity responses include `Retry-After` in seconds. The body
+limit is enforced before JSON parsing, including chunked uploads without a
+Content-Length header. Compressed bodies are not supported (415).
+
+The rolling quota is shared across `/analyze` and `/simulate`. With the current
+shared API key, all testers share that quota. Authenticated requests that reach
+admission count even if later rejected for capacity, validation, or processing
+errors. Invalid credentials and requests rejected by the initial size/header
+checks do not consume the quota. `/`, `/docs`, and `/openapi.json` are unaffected.
+
+Counters live in memory in **one server process** and reset on restart. Keep the
+EC2 service at `--workers 1`; multiple workers or instances need coordinated
+limits before these settings can be considered application-wide. Raw API keys
+are not stored in limiter counters. Pre-processing rejections do not currently
+write database audit events. The upload deadline is not a PHI-processing timeout.
+
+These are demo limits, not protection against a network-level DDoS attack.
+
+### Example
 
 Send this JSON to `POST /simulate`:
 
@@ -38,8 +177,8 @@ be identified as tokens and remain unchanged.
 
 `BLOCK` returns no simulated or restored response. `ALLOW` and `MASK` both use
 the masked text for the default local echo (with no detections, it is unchanged).
-No outbound cloud path is implemented yet. Both processing endpoints write
-audit events to PostgreSQL.
+No outbound cloud path is implemented yet. When audit logging is enabled, both
+processing endpoints write audit events to PostgreSQL.
 
 Mappings are held only in the handler's local memory and cleared in `finally`,
 including on failure or blocking. They are never returned or logged. Token
@@ -131,6 +270,7 @@ Switch the application connection to the runtime role after initialization:
 
 ```powershell
 $env:DATABASE_URL = 'postgresql://gateway_app:YOUR_PASSWORD@YOUR_DB_HOST:5432/YOUR_DATABASE'
+$env:AUDIT_LOGGING_ENABLED = 'true'
 .venv/Scripts/python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
@@ -167,27 +307,28 @@ time includes the initial audit write but excludes the final audit write.
 
 No clinical text, masked text, original values, token mappings, unresolved-token
 contents, caller headers, free-text project names, or exception messages are
-stored. Caller authentication is not implemented yet, so these events do not
-identify a verified researcher. Health checks, documentation, unmatched paths,
+stored. The `tester_id` column contains the server-configured key label (for example,
+`tester-1`), not the key itself or proof of a person's identity. Health checks, documentation, unmatched paths,
 and unsupported HTTP methods are outside the processing-endpoint audit scope.
 
-Each `/analyze` or `/simulate` request writes `started` before processing and
+When enabled, each `/analyze` or `/simulate` request writes `started` before processing and
 `completed` or `failed` afterward. Policy `BLOCK` is a completed decision, not a
 server error. The response header `X-Request-ID` correlates both events.
 Validation failures are logged with a generic 422 response that does not echo
 the rejected input. Processing failures return a generic 500 response.
 
-If audit storage is unavailable or unconfigured, the endpoint returns **503**.
+When audit logging is enabled, unavailable or unconfigured storage returns **503**.
+Disabled mode never connects to PostgreSQL, even if `DATABASE_URL` is set.
 Failure of the initial write prevents processing. Failure of the final write
 suppresses the result; a previously committed start event remains for review.
 A process crash or cancellation can also leave a start event without an outcome.
 When the database cannot accept any writes, that failure cannot itself be
-recorded there. `GET /` remains a liveness check, not database readiness.
+recorded there. `GET /health` remains a liveness check, not database readiness.
 
 Inspect recent metadata with an authorized database account:
 
 ```sql
-SELECT occurred_at, request_id, endpoint, event_type, policy_action,
+SELECT occurred_at, tester_id, request_id, endpoint, event_type, policy_action,
        entity_counts, status_code, duration_ms, error_code
 FROM gateway_audit.events
 ORDER BY occurred_at DESC

@@ -2,7 +2,7 @@
 
 from collections import Counter
 from time import perf_counter
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from fastapi import HTTPException, Request
 from fastapi.exceptions import RequestValidationError
@@ -11,6 +11,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.responses import JSONResponse
 
 from app.audit import AuditEvent, AuditUnavailable
+from app.auth import verify_api_key
 
 
 def record_decision(request: Request | None, entities: list, action: str):
@@ -24,15 +25,22 @@ class AuditedRoute(APIRoute):
         handler = super().get_route_handler()
 
         async def audited(request: Request):
-            request_id = uuid4()
+            request_id = UUID(request.state.security_request_id) if hasattr(request.state, "security_request_id") else uuid4()
             started = perf_counter()
             store = request.app.state.audit_store
             headers = {"X-Request-ID": str(request_id)}
+            # Authenticate before parsing clinical input or attempting DB writes.
+            try:
+                tester_id = verify_api_key(request.headers.get("X-API-Key"))
+            except HTTPException as exc:
+                return JSONResponse({"detail": exc.detail}, status_code=exc.status_code, headers=headers)
             try:
                 await run_in_threadpool(store.write, AuditEvent(
                     request_id=request_id, endpoint=self.path, event_type="started",
+                    tester_id=tester_id,
                 ))
             except AuditUnavailable:
+                request.state.security_failure = "audit_unavailable"
                 return JSONResponse(
                     {"detail": "Audit database unavailable"}, status_code=503, headers=headers,
                 )
@@ -48,6 +56,7 @@ class AuditedRoute(APIRoute):
                 error_code = "REQUEST_ERROR"
                 response = JSONResponse({"detail": "Request failed"}, status_code=exc.status_code)
             except Exception:
+                request.state.security_failure = "processing_error"
                 error_code = "PROCESSING_ERROR"
                 response = JSONResponse({"detail": "Request processing failed"}, status_code=500)
 
@@ -61,8 +70,10 @@ class AuditedRoute(APIRoute):
                     unresolved_token_count=getattr(request.state, "audit_unresolved_count", 0),
                     duration_ms=max(0, round((perf_counter() - started) * 1000)),
                     error_code=error_code,
+                    tester_id=tester_id,
                 ))
             except AuditUnavailable:
+                request.state.security_failure = "audit_unavailable"
                 response = JSONResponse({"detail": "Audit database unavailable"}, status_code=503)
             response.headers.update(headers)
             return response
