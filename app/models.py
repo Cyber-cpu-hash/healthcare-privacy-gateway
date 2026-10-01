@@ -73,3 +73,8 @@ class GatewayResponse(BaseModel):
     sensitivity: List[str]
 
     policy_action: str
+
+    # Present only when the local Policy LLM is enabled.
+    llm_action: str | None = None
+    llm_categories: List[str] = []
+    llm_reason: str | None = None
