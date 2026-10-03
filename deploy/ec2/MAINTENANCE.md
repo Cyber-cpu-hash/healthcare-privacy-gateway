@@ -77,3 +77,23 @@ by these checks; timers now cover updates, certificates, log rotation, and daily
 local PostgreSQL backups. See [database operations](POSTGRESQL.md) for restore details.
 
 Reference: [Ubuntu automatic security updates](https://ubuntu.com/server/docs/how-to/software/automatic-updates/).
+
+## Dependency and HSTS baseline
+
+The application uses its own masking/restoration code; `presidio-anonymizer` and
+its unused `cryptography` dependency were removed. Existing environments must
+uninstall those two packages explicitly; installing requirements alone does not
+remove packages. Keep `presidio-analyzer`, which performs PHI detection.
+
+Use `requirements-tools.txt` for the tested pip installer and
+`constraints-ec2.txt` with `requirements.txt` for Ubuntu 24.04/Python 3.12
+deployments. The constraints capture all installed versions, including test and
+model packages, but do not install them unless requested. They are version pins,
+not artifact hashes. Recheck the resolved environment with `pip check`, a
+vulnerability scan, and the application tests whenever updating them.
+
+Domain HTTPS sends `Strict-Transport-Security: max-age=86400` on success and
+error responses. This initial one-day policy excludes subdomains and preload.
+Keep certificate renewal working; browsers that have learned HSTS refuse plain
+HTTP and invalid certificates during that period. Consider a longer lifetime
+after the domain and certificate renewal have operated reliably.

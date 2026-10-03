@@ -1,0 +1,2 @@
+# Deployment installer; update after advisory checks.
+pip==26.2.1

@@ -36,5 +36,7 @@ server {
     ssl_session_cache shared:GatewayTLS:10m;
     ssl_session_timeout 1d;
     ssl_session_tickets off;
+    # Domain only: initial one-day HSTS, without subdomain or preload commitments.
+    add_header Strict-Transport-Security "max-age=86400" always;
     include /etc/nginx/snippets/healthcare-gateway-proxy.conf;
 }

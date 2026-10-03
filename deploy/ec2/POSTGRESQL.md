@@ -33,7 +33,7 @@ In desktop pgAdmin, Register Server with:
 | Connection | Username | gateway_reader |
 | Connection | Password | Value in the private local credentials file |
 | SSH Tunnel | Use SSH tunneling | Yes |
-| SSH Tunnel | Tunnel host | 44.252.14.58 |
+| SSH Tunnel | Tunnel host | 34.212.28.90 |
 | SSH Tunnel | Tunnel port | 22 |
 | SSH Tunnel | Username | ubuntu |
 | SSH Tunnel | Authentication | Identity file |

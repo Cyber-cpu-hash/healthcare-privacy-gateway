@@ -61,15 +61,17 @@ sudo install -d -m 755 /opt/healthcare-privacy-gateway
 sudo tar --no-same-owner -xzf ~/ec2-app.tar.gz -C /opt/healthcare-privacy-gateway
 cd /opt/healthcare-privacy-gateway
 sudo python3 -m venv .venv
-sudo .venv/bin/python -m pip install -r requirements.txt
-sudo .venv/bin/python -m spacy download en_core_web_lg
+sudo .venv/bin/python -m pip install -r requirements-tools.txt
+sudo .venv/bin/python -m pip install -c constraints-ec2.txt -r requirements.txt
+sudo .venv/bin/python -m pip install -c constraints-ec2.txt https://github.com/explosion/spacy-models/releases/download/en_core_web_lg-3.8.0/en_core_web_lg-3.8.0-py3-none-any.whl
 sudo .venv/bin/python -m pip check
 sudo .venv/bin/python -c 'import en_core_web_lg; en_core_web_lg.load(); print("NLP model ready")'
 ```
 
 The user-creation command is a one-time operation. The language model is installed
 before starting the service so startup does not need to install it. Dependencies
-are not fully locked yet: validate on Ubuntu before promoting this to production.
+are pinned by the tested EC2 constraints. These target Ubuntu/Python 3.12; do not
+apply them blindly to a different platform. Scan and retest before refreshing pins.
 
 ## 4. Configure the required API key
 

@@ -5,15 +5,26 @@ including `X-API-Key`, to FastAPI. Each tester still uses their own key.
 
 ## Current demo deployment
 
-- Public Swagger UI: https://44.252.14.58/docs
-- API base URL: https://44.252.14.58
+- Landing page: https://clinical-privacy-gateway.com/
+- Workspace: https://clinical-privacy-gateway.com/app/
+- Public Swagger UI: https://clinical-privacy-gateway.com/docs
+- API base URL: https://clinical-privacy-gateway.com
+- Health: https://clinical-privacy-gateway.com/health
+- Domain HTTPS sends HSTS `max-age=86400` (one day), including error responses.
+  No `includeSubDomains` or preload directive; the IP fallback does not send HSTS.
+- IP fallback: https://34.212.28.90
 - HTTP redirects to HTTPS except for the certificate validation path.
 - Nginx listens on 80/443; FastAPI remains on loopback port 8000.
 - Certbot snap manages the six-day IP certificate. The deployment hook reloads
   Nginx after renewal. Keep port 80 reachable for certificate validation.
 - All three existing tester keys work with `X-API-Key`; PostgreSQL auditing is enabled.
 
-This URL depends on retaining the same EC2 public IP. Always send API keys directly
+The Route 53 apex A record points to `34.212.28.90` (TTL 300). Update that record
+if the EC2 public IP changes, or associate an Elastic IP for a stable target.
+The domain certificate is managed by the existing Certbot snap renewal timer.
+`nginx-gateway-domain.conf` is installed as `sites-available/healthcare-gateway-domain`
+and enabled alongside the IP fallback site. The `www` hostname is not configured.
+Always send API keys directly
 to the HTTPS URL, not the HTTP redirect URL.
 
 ## Without a domain: public IP certificates
