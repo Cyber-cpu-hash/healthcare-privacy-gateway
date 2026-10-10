@@ -22,6 +22,8 @@ class AuditEvent:
     duration_ms: int | None = None
     error_code: str | None = None
     tester_id: str | None = None
+    model_metadata: dict = field(default_factory=dict)
+    request_source: str = "unknown"
 
 
 class DisabledAuditStore:
@@ -32,12 +34,21 @@ class DisabledAuditStore:
 
 
 def create_audit_store():
+    execution_source()
     enabled = os.environ.get("AUDIT_LOGGING_ENABLED", "false").strip().lower()
     if enabled == "false":
         return DisabledAuditStore()
     if enabled == "true":
         return PostgresAuditStore()
     raise ValueError("AUDIT_LOGGING_ENABLED must be true or false")
+
+
+def execution_source():
+    """Trusted process configuration; never inferred from submitted headers."""
+    source = os.environ.get("AUDIT_EXECUTION_SOURCE", "live")
+    if source not in {"live", "unit_test", "automated_test"}:
+        raise ValueError("Invalid AUDIT_EXECUTION_SOURCE")
+    return source
 
 
 class PostgresAuditStore:
@@ -61,12 +72,23 @@ class PostgresAuditStore:
                 connection.execute(
                     """INSERT INTO gateway_audit.events
                     (request_id, endpoint, event_type, status_code, policy_action,
-                     entity_counts, unresolved_token_count, duration_ms, error_code, tester_id)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+                     entity_counts, unresolved_token_count, duration_ms, error_code, tester_id, model_metadata, request_source)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
                     (event.request_id, event.endpoint, event.event_type,
                      event.status_code, event.policy_action, Jsonb(event.entity_counts),
-                     event.unresolved_token_count, event.duration_ms, event.error_code, event.tester_id),
+                     event.unresolved_token_count, event.duration_ms, event.error_code, event.tester_id,
+                     Jsonb(event.model_metadata), event.request_source),
                 )
+        except Exception:
+            raise AuditUnavailable("Audit database unavailable") from None
+
+    def reserve_generation(self, tester_id, operation_id, request_id, daily_limit):
+        try:
+            with self._connect() as connection:
+                return connection.execute(
+                    "SELECT gateway_audit.reserve_generation(%s, %s, %s, %s)",
+                    (tester_id, operation_id, request_id, daily_limit),
+                ).fetchone()[0]
         except Exception:
             raise AuditUnavailable("Audit database unavailable") from None
 

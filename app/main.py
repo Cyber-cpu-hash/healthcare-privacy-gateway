@@ -2,9 +2,12 @@ from fastapi import APIRouter, FastAPI, Request, Security
 
 from app.models import (
     ClinicalRequest,
+    AnalysisRequest,
     GatewayResponse,
     SimulationRequest,
     SimulationResponse,
+    GenerationRequest,
+    GenerationResponse,
 )
 
 from app.phi_detector import (
@@ -16,12 +19,15 @@ from app.hcs_classifier import classify_hcs
 
 from app.policy_engine import evaluate_policy
 from app.masking import mask_phi_with_mapping, restore_phi
-from app.audit import create_audit_store
+from app.audit import create_audit_store, PostgresAuditStore, AuditUnavailable
+from app.bedrock import GenerationError
+from app.generation import settings_from_environment, generate, validate_payload
 from app.audit_route import AuditedRoute, record_decision
 from app.auth import api_key_header
 from app.request_limits import RequestLimiter, RequestLimitsMiddleware
 from app.security_events import SecurityEventsMiddleware
 from app.frontend import frontend
+from app.privacy_advisor import review as review_privacy
 
 
 app = FastAPI(
@@ -57,7 +63,7 @@ def health_check():
     response_model=GatewayResponse
 )
 def analyze_request(
-    request: ClinicalRequest,
+    request: AnalysisRequest,
     http_request: Request = None,
 ):
 
@@ -86,8 +92,14 @@ def analyze_request(
 
     record_decision(http_request, phi_entities, action)
 
+    # Advisory-only, local classification: never feed this into policy or masking.
+    advisory = review_privacy(request.text, request.local_model)
+    if http_request is not None:
+        http_request.state.model_metadata = {'privacy_advisory': advisory.model_dump()}
+
     return GatewayResponse(
         original_text=request.text,
+        privacy_advisory=advisory,
         masked_text=masked_text,
         phi_detected=phi_entities,
         confidentiality=hcs["confidentiality"],
@@ -123,6 +135,54 @@ def simulate_request(request: SimulationRequest, http_request: Request = None):
             masked_text=masked_text, policy_action=action,
             simulated_response=response_text, restored_text=restored_text,
             unresolved_tokens=unresolved,
+        )
+    finally:
+        mapping.clear()
+
+
+@processing.post("/generate", response_model=GenerationResponse)
+def generate_request(request: GenerationRequest, http_request: Request):
+    settings = settings_from_environment()
+    store = http_request.app.state.audit_store
+    if not isinstance(store, PostgresAuditStore):
+        raise GenerationError("GENERATION_REQUIRES_POSTGRES")
+    entities = detect_phi(request.text)
+    hcs = classify_hcs(request.text, entities)
+    action = evaluate_policy(hcs["confidentiality"], hcs["sensitivity"])
+    record_decision(http_request, entities, action)
+    masked_text, mapping = mask_phi_with_mapping(request.text, entities)
+    try:
+        if action == "BLOCK":
+            return GenerationResponse(masked_text=masked_text, policy_action=action)
+        # Validate before reserving budget or creating a provider client.
+        validate_payload(masked_text, settings)
+        try:
+            reservation = store.reserve_generation(
+                http_request.state.audit_tester_id, request.operation_id,
+                http_request.state.audit_request_id, settings.daily_requests,
+            )
+        except AuditUnavailable:
+            raise GenerationError("GENERATION_AUDIT_UNAVAILABLE") from None
+        if reservation == "duplicate":
+            raise GenerationError("GENERATION_ALREADY_ATTEMPTED", 409)
+        if reservation == "budget":
+            raise GenerationError("GENERATION_DAILY_LIMIT", 429)
+        if reservation != "reserved":
+            raise GenerationError("GENERATION_AUDIT_UNAVAILABLE")
+        http_request.state.model_metadata = {"model_id": settings.model_id}
+        result = generate(masked_text, settings)
+        http_request.state.model_metadata = result["metadata"]
+        if "error" in result:
+            raise GenerationError(result["error"], 502)
+        restored, unresolved = restore_phi(result["text"], mapping)
+        http_request.state.audit_unresolved_count = len(unresolved)
+        if unresolved:
+            raise GenerationError("MODEL_UNKNOWN_PLACEHOLDERS", 502)
+        return GenerationResponse(
+            masked_text=masked_text, policy_action=action,
+            model_response=result["text"], restored_text=restored,
+            model_id=settings.model_id, input_tokens=result["metadata"]["input_tokens"],
+            output_tokens=result["metadata"]["output_tokens"],
         )
     finally:
         mapping.clear()

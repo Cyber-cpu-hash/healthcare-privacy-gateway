@@ -1,0 +1,58 @@
+[
+  {
+    "case": "human_routine",
+    "expected": "human",
+    "actual": "human",
+    "correct": true,
+    "seconds": 1.7
+  },
+  {
+    "case": "animal_mouse",
+    "expected": "animal",
+    "actual": "mixed",
+    "correct": false,
+    "seconds": 0.75
+  },
+  {
+    "case": "animal_primate",
+    "expected": "animal",
+    "actual": "mixed",
+    "correct": false,
+    "seconds": 0.69
+  },
+  {
+    "case": "mixed_donor",
+    "expected": "mixed",
+    "actual": "mixed",
+    "correct": true,
+    "seconds": 0.62
+  },
+  {
+    "case": "mixed_cells",
+    "expected": "mixed",
+    "actual": "mixed",
+    "correct": true,
+    "seconds": 0.62
+  },
+  {
+    "case": "uncertain_code",
+    "expected": "uncertain",
+    "actual": "uncertain",
+    "correct": true,
+    "seconds": 0.8
+  },
+  {
+    "case": "human_mrn",
+    "expected": "human",
+    "actual": "human",
+    "correct": true,
+    "seconds": 0.65
+  },
+  {
+    "case": "mental_synonym",
+    "expected": "human",
+    "actual": "uncertain",
+    "correct": false,
+    "seconds": 0.78
+  }
+]

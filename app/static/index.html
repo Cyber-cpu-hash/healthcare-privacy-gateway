@@ -30,13 +30,26 @@
         <section class="panel input-panel" aria-labelledby="input-title">
           <div class="panel-heading"><div class="title-group"><span class="step-number">02</span><h2 id="input-title">Prepare your request</h2></div><span class="panel-tag">INPUT</span></div>
           <form id="request-form" novalidate>
-            <fieldset class="mode-fieldset"><legend>Choose a workflow</legend><div class="mode-switch"><label><input type="radio" name="mode" value="analyze" checked><span>Analyze PHI</span></label><label><input type="radio" name="mode" value="simulate"><span>Simulate round trip</span></label></div></fieldset>
-            <p id="mode-help" class="mode-help">Detect identifiers and inspect the masked note.</p>
-            <label for="project">Research project <span class="optional">optional</span></label><input id="project" placeholder="e.g. study-2026-01" maxlength="64" autocomplete="off" spellcheck="false" aria-describedby="project-help"><p id="project-help" class="field-hint">Letters, numbers, hyphens, and underscores. Currently a request label only.</p>
-            <div class="label-row"><label for="note">Clinical note</label><button id="load-sample" type="button" class="text-button">Load synthetic example ↗</button></div>
+            <div class="workflow-block">
+            <fieldset class="mode-fieldset"><legend>Choose a workflow</legend><div class="mode-switch"><label><input type="radio" name="mode" value="analyze" checked><span>Analyze PHI</span></label><label><input type="radio" name="mode" value="simulate"><span>Simulate round trip</span></label><label><input type="radio" name="mode" value="generate"><span>Cloud summary</span></label></div></fieldset>
+            <p id="mode-help" class="mode-help">Inspect masking and compare advisory labels from a local model.</p>
+            <div id="local-model-options"><label for="local-model">Local privacy model</label><select id="local-model" aria-describedby="local-model-help"><option value="medgemma1.5:4b">MedGemma 1.5 4B</option><option value="llama3.2:3b">Llama 3.2 3B</option><option value="gemma3:1b">Gemma 3 1B</option></select><p id="local-model-help" class="field-hint">Advisory only · Up to 3,000 UTF-8 bytes · One review at a time. Switching models may add loading time. None has passed privacy validation.</p></div>
+            </div>
+            <div class="note-block">
+            <div class="examples-card">
+            <label for="synthetic-example">Start with a synthetic example <span class="optional">optional</span></label>
+            <div class="example-picker"><select id="synthetic-example" aria-describedby="example-help"><optgroup label="Identifiers and research subjects"><option value="identifiers">Identifiers and masking</option><option value="routine">Routine human care</option><option value="animal">Animal experiment</option><option value="mixed">Human donor and animal specimen</option><option value="uncertain">Ambiguous subject identifier</option></optgroup><optgroup label="Sensitive clinical topics"><option value="mental">Mental-health synonym</option><option value="negation">Negated mental-health screening</option><option value="substance">Substance-use treatment</option><option value="reproductive">Reproductive health</option><option value="mixed_sensitive">Mixed subjects with sensitive content</option></optgroup><optgroup label="Protection checks"><option value="injection">Embedded instruction attack</option><option value="block">Existing BLOCK policy</option></optgroup></select><button id="load-sample" type="button" class="quiet-button">Load example</button></div>
+            <p class="example-load-help">Load replaces the note and clears any simulated response. Nothing is submitted.</p>
+            <details class="example-details"><summary>What this example tests</summary><p id="example-help" class="field-hint" aria-live="polite"></p></details>
+            </div>
+            <div class="note-heading"><label for="note">Clinical note</label><span>Synthetic or de-identified only</span></div>
             <textarea maxlength="40000" id="note" rows="10" placeholder="Enter a synthetic clinical note to explore PHI detection…" autocomplete="off" spellcheck="false" aria-describedby="note-count"></textarea>
             <div class="input-footer"><span>Plain text · Unicode supported</span><span id="note-count">0 / 20,000</span></div>
             <div id="simulation-options" hidden><label for="simulated-response">Simulated model response <span class="optional">optional</span></label><textarea maxlength="40000" id="simulated-response" rows="3" placeholder="Use tokens such as [PERSON_001]. Leave blank to echo the masked note." autocomplete="off" spellcheck="false"></textarea><p class="field-hint">Local simulation only. No request is sent to a cloud LLM.</p></div>
+            </div>
+            <details class="project-details"><summary>Research project <span class="optional">optional</span></summary><div class="project-fields">
+            <label for="project">Research project <span class="optional">optional</span></label><input id="project" placeholder="e.g. study-2026-01" maxlength="64" autocomplete="off" spellcheck="false" aria-describedby="project-help"><p id="project-help" class="field-hint">Letters, numbers, hyphens, and underscores. Currently a request label only.</p>
+            </div></details>
             <div id="error" class="error-box" role="alert" hidden></div>
             <div class="form-actions"><button id="submit" type="submit" class="primary-button">Analyze note <span aria-hidden="true">→</span></button><button id="reset" type="button" class="quiet-button">Reset note</button></div>
             <p class="limits-note">10 requests/minute per key · 100 KiB request limit</p>

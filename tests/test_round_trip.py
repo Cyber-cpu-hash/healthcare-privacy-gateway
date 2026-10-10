@@ -4,7 +4,7 @@ from threading import Barrier
 from unittest.mock import patch
 
 from app.main import simulate_request
-from app.masking import mask_phi_with_mapping, restore_phi
+from app.masking import mask_phi_with_mapping, restore_phi, RestorationLimitExceeded
 from app.models import SimulationRequest
 
 
@@ -18,6 +18,26 @@ def names(text):
 
 
 class RoundTripTests(unittest.TestCase):
+    def test_large_expansion_rejected_before_substitution(self):
+        with patch("app.masking.re.sub") as substitute:
+            with self.assertRaises(RestorationLimitExceeded):
+                restore_phi("[URL_001]" * 2000, {"[URL_001]": "x" * 16000})
+            substitute.assert_not_called()
+
+    def test_restoration_exact_limit_and_one_over(self):
+        mapping = {"[PERSON_001]": "\u00e9" * 10000}
+        self.assertEqual(len(restore_phi("[PERSON_001]" * 10, mapping)[0]), 100000)
+        with self.assertRaises(RestorationLimitExceeded):
+            restore_phi("[PERSON_001]" * 10 + "!", mapping)
+
+    def test_budget_counts_unicode_unknown_tokens_and_literal_text(self):
+        self.assertEqual(restore_phi("a[PERSON_001][UNKNOWN]z", {"[PERSON_001]": "\U0001f600"}),
+                         ("a\U0001f600[UNKNOWN]z", ["[UNKNOWN]"]))
+        with self.assertRaises(RestorationLimitExceeded):
+            restore_phi("x" * 100001, {})
+        self.assertEqual(restore_phi("[PERSON_001]", {"[PERSON_001]": "[OTHER]"}),
+                         ("[OTHER]", []))
+
     def test_repeated_names_reuse_token_and_distinct_names_do_not(self):
         text = "Alice met Bob. Alice called Bob."
         masked, mapping = mask_phi_with_mapping(text, names(text))

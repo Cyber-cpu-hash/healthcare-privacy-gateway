@@ -1,4 +1,6 @@
 fastapi
+regex
+boto3>=1.42,<2
 anyio>=4,<5
 uvicorn
 pydantic

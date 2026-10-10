@@ -12,15 +12,17 @@ including `X-API-Key`, to FastAPI. Each tester still uses their own key.
 - Health: https://clinical-privacy-gateway.com/health
 - Domain HTTPS sends HSTS `max-age=86400` (one day), including error responses.
   No `includeSubDomains` or preload directive; the IP fallback does not send HSTS.
-- IP fallback: https://34.212.28.90
+- Current EC2 public IP: `32.189.183.129` (verified October 7, 2026).
+- The legacy IP certificate was issued for `34.212.28.90`; use the domain for HTTPS.
 - HTTP redirects to HTTPS except for the certificate validation path.
 - Nginx listens on 80/443; FastAPI remains on loopback port 8000.
 - Certbot snap manages the six-day IP certificate. The deployment hook reloads
   Nginx after renewal. Keep port 80 reachable for certificate validation.
 - All three existing tester keys work with `X-API-Key`; PostgreSQL auditing is enabled.
 
-The Route 53 apex A record points to `34.212.28.90` (TTL 300). Update that record
-if the EC2 public IP changes, or associate an Elastic IP for a stable target.
+As checked October 7, 2026, public DNS still returns `34.212.28.90` (TTL 300).
+Update the Route 53 apex A record to `32.189.183.129`. Domain HTTPS and the app
+were verified directly against the new IP. Consider an Elastic IP for a stable target.
 The domain certificate is managed by the existing Certbot snap renewal timer.
 `nginx-gateway-domain.conf` is installed as `sites-available/healthcare-gateway-domain`
 and enabled alongside the IP fallback site. The `www` hostname is not configured.

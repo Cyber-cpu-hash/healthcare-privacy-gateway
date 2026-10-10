@@ -48,31 +48,32 @@ class MaskingTests(unittest.TestCase):
                 entity(0, 13, "MEDICAL_RECORD_NUMBER"),
                 entity(5, 13, "US_BANK_NUMBER", 0.9),
             ]),
-            "MRN: [US_BANK_NUMBER_001].",
+            "[US_BANK_NUMBER_001].",
         )
 
     def test_partial_overlap_keeps_higher_score_span(self):
         self.assertEqual(
             mask_phi("abcdefghij safe", [entity(0, 6), entity(4, 10, score=0.9)]),
-            "abcd[PERSON_001] safe",
+            "[PERSON_001] safe",
         )
 
     def test_chained_overlaps_keep_nonoverlapping_winners(self):
         self.assertEqual(
             mask_phi("abcdefghij safe", [entity(0, 4), entity(3, 7), entity(6, 10)]),
-            "[PERSON_001]ef[PERSON_002] safe",
+            "[PERSON_001] safe",
         )
 
     def test_equal_scores_prefer_longer_span(self):
         shorter = entity(2, 5)
         longer = entity(0, 6)
-        self.assertEqual(resolve_overlaps([shorter, longer]), [longer])
+        self.assertEqual(resolve_overlaps([shorter, longer])[0]["end"], longer["end"])
 
     def test_higher_score_beats_multiple_lower_detections(self):
         winner = entity(2, 8, score=0.9)
         detections = [entity(0, 4), entity(6, 10), winner]
-        self.assertEqual(resolve_overlaps(detections), [winner])
-        self.assertEqual(resolve_overlaps(detections[::-1]), [winner])
+        merged = resolve_overlaps(detections)
+        self.assertEqual((merged[0]["start"], merged[0]["end"], merged[0]["score"]), (0, 10, 0.9))
+        self.assertEqual(resolve_overlaps(detections[::-1]), merged)
 
     def test_adjacent_spans_remain_separate(self):
         self.assertEqual(

@@ -1,5 +1,45 @@
 # PostgreSQL audit database on EC2
 
+## Request source
+
+Migration `sql/004_audit_request_source.sql` adds `request_source` to audit events.
+Both the started and completed/failed rows have the same source:
+
+- `ui`: request carries the frontend's `X-Gateway-Client: ui` hint.
+- `api`: direct API/Swagger request without that hint (also invalid/duplicate hints).
+- `unit_test`: isolated test process configured with `AUDIT_EXECUTION_SOURCE=unit_test`.
+- `automated_test`: isolated evaluation process configured with
+  `AUDIT_EXECUTION_SOURCE=automated_test`; the Bedrock comparison runner sets this.
+- `unknown`: historical rows or events created without source information.
+
+Keep the public service's `AUDIT_EXECUTION_SOURCE=live` (the default). UI is a
+client-reported label, not proof of a human click. Clients cannot select test
+labels by submitting a header; these labels do not change security or quotas.
+Live smoke scripts using ordinary tester keys are classified as `api`.
+Most unit tests use memory stores; PostgreSQL integration tests use the disposable
+test database and label their inserted events `unit_test`. They do not populate
+the operational audit database. Historical rows are not guessed or relabeled.
+
+In pgAdmin, list recent UI outcomes (omit the event filter to include starts):
+
+```sql
+SELECT occurred_at, request_source, tester_id, endpoint, event_type,
+       status_code, policy_action, request_id
+FROM gateway_audit.events
+WHERE request_source = 'ui' AND event_type <> 'started'
+ORDER BY occurred_at DESC
+LIMIT 100;
+```
+
+To count requests by source, count just `started` rows to avoid double-counting:
+
+```sql
+SELECT request_source, count(*) AS requests
+FROM gateway_audit.events
+WHERE event_type = 'started'
+GROUP BY request_source;
+```
+
 The demo uses Ubuntu PostgreSQL 16 on the same EC2 instance. The database is
 `gateway_audit`; records are in `gateway_audit.events`. PostgreSQL accepts Unix
 socket connections at `/var/run/postgresql` and TCP only on `127.0.0.1`. Do not open port
@@ -16,7 +56,7 @@ and has no SELECT, UPDATE, DELETE or TRUNCATE privilege. Administration uses
 
 A separate `gateway_reader` login has SELECT access only to the audit events table.
 Its password is stored locally in Git-ignored `.secrets/pgadmin/credentials.json`.
-The role has a three-connection limit and 30-second statement timeout. Read-only
+The role has a six-connection limit and 30-second statement timeout. Read-only
 transaction defaults provide an additional guard; table privileges enforce the
 write restriction even if the client changes that default. Access to other databases
 over TCP is rejected for this role. Existing and future schema/table grants must
@@ -33,7 +73,7 @@ In desktop pgAdmin, Register Server with:
 | Connection | Username | gateway_reader |
 | Connection | Password | Value in the private local credentials file |
 | SSH Tunnel | Use SSH tunneling | Yes |
-| SSH Tunnel | Tunnel host | 34.212.28.90 |
+| SSH Tunnel | Tunnel host | 32.189.183.129 |
 | SSH Tunnel | Tunnel port | 22 |
 | SSH Tunnel | Username | ubuntu |
 | SSH Tunnel | Authentication | Identity file |

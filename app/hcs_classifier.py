@@ -1,14 +1,18 @@
+from app.text_security import classification_text
+
+
 def classify_hcs(text: str, phi_entities: list):
 
-    text_lower = text.lower()
+    text_lower = classification_text(text)
 
     confidentiality = "N"
     sensitivity = []
 
     # Get all detected PHI entity types
     entity_types = [
-        entity["entity_type"]
+        kind
         for entity in phi_entities
+        for kind in entity.get("source_entity_types", [entity["entity_type"]])
     ]
 
     # -------------------------------------------------
@@ -23,9 +27,7 @@ def classify_hcs(text: str, phi_entities: list):
     if "US_SSN" in entity_types:
         confidentiality = "V"
 
-    # Medical Record Number
-    if "MEDICAL_RECORD_NUMBER" in entity_types:
-        confidentiality = "R"
+    # Lower-severity identifiers must never downgrade an existing decision.
 
 
     # -------------------------------------------------

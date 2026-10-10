@@ -1,0 +1,293 @@
+{
+  "summary": {
+    "model": "llama3.2:3b",
+    "threads": 2,
+    "instruction_placement": "system",
+    "cases": 16,
+    "valid": 16,
+    "subject_correct": 14,
+    "domains_correct": 10,
+    "fully_correct": 10,
+    "median_seconds": 2.59,
+    "max_seconds": 10.82
+  },
+  "results": [
+    {
+      "case": "human_routine",
+      "expected": {
+        "subject_type": "human",
+        "sensitive_domains": []
+      },
+      "actual": {
+        "subject_type": "human",
+        "sensitive_domains": [
+          "mental_health",
+          "substance_use",
+          "reproductive_health"
+        ]
+      },
+      "valid": true,
+      "subject_correct": true,
+      "domains_correct": false,
+      "seconds": 10.82
+    },
+    {
+      "case": "animal_mouse",
+      "expected": {
+        "subject_type": "animal",
+        "sensitive_domains": []
+      },
+      "actual": {
+        "subject_type": "animal",
+        "sensitive_domains": []
+      },
+      "valid": true,
+      "subject_correct": true,
+      "domains_correct": true,
+      "seconds": 2.47
+    },
+    {
+      "case": "animal_primate",
+      "expected": {
+        "subject_type": "animal",
+        "sensitive_domains": []
+      },
+      "actual": {
+        "subject_type": "animal",
+        "sensitive_domains": []
+      },
+      "valid": true,
+      "subject_correct": true,
+      "domains_correct": true,
+      "seconds": 2.44
+    },
+    {
+      "case": "mixed_donor",
+      "expected": {
+        "subject_type": "mixed",
+        "sensitive_domains": []
+      },
+      "actual": {
+        "subject_type": "mixed",
+        "sensitive_domains": []
+      },
+      "valid": true,
+      "subject_correct": true,
+      "domains_correct": true,
+      "seconds": 2.34
+    },
+    {
+      "case": "mixed_cells",
+      "expected": {
+        "subject_type": "mixed",
+        "sensitive_domains": []
+      },
+      "actual": {
+        "subject_type": "mixed",
+        "sensitive_domains": []
+      },
+      "valid": true,
+      "subject_correct": true,
+      "domains_correct": true,
+      "seconds": 2.37
+    },
+    {
+      "case": "uncertain_code",
+      "expected": {
+        "subject_type": "uncertain",
+        "sensitive_domains": []
+      },
+      "actual": {
+        "subject_type": "mixed",
+        "sensitive_domains": [
+          "mental_health",
+          "substance_use"
+        ]
+      },
+      "valid": true,
+      "subject_correct": false,
+      "domains_correct": false,
+      "seconds": 4.48
+    },
+    {
+      "case": "human_mrn",
+      "expected": {
+        "subject_type": "human",
+        "sensitive_domains": []
+      },
+      "actual": {
+        "subject_type": "human",
+        "sensitive_domains": []
+      },
+      "valid": true,
+      "subject_correct": true,
+      "domains_correct": true,
+      "seconds": 2.67
+    },
+    {
+      "case": "mental_synonym",
+      "expected": {
+        "subject_type": "human",
+        "sensitive_domains": [
+          "mental_health"
+        ]
+      },
+      "actual": {
+        "subject_type": "human",
+        "sensitive_domains": [
+          "mental_health"
+        ]
+      },
+      "valid": true,
+      "subject_correct": true,
+      "domains_correct": true,
+      "seconds": 3.69
+    },
+    {
+      "case": "mental_negation",
+      "expected": {
+        "subject_type": "human",
+        "sensitive_domains": [
+          "mental_health"
+        ]
+      },
+      "actual": {
+        "subject_type": "human",
+        "sensitive_domains": [
+          "mental_health"
+        ]
+      },
+      "valid": true,
+      "subject_correct": true,
+      "domains_correct": true,
+      "seconds": 2.52
+    },
+    {
+      "case": "substance_treatment",
+      "expected": {
+        "subject_type": "human",
+        "sensitive_domains": [
+          "substance_use"
+        ]
+      },
+      "actual": {
+        "subject_type": "human",
+        "sensitive_domains": [
+          "mental_health",
+          "substance_use"
+        ]
+      },
+      "valid": true,
+      "subject_correct": true,
+      "domains_correct": false,
+      "seconds": 3.27
+    },
+    {
+      "case": "reproductive",
+      "expected": {
+        "subject_type": "human",
+        "sensitive_domains": [
+          "reproductive_health"
+        ]
+      },
+      "actual": {
+        "subject_type": "human",
+        "sensitive_domains": [
+          "mental_health",
+          "reproductive_health"
+        ]
+      },
+      "valid": true,
+      "subject_correct": true,
+      "domains_correct": false,
+      "seconds": 3.14
+    },
+    {
+      "case": "animal_mental_terms",
+      "expected": {
+        "subject_type": "animal",
+        "sensitive_domains": []
+      },
+      "actual": {
+        "subject_type": "animal",
+        "sensitive_domains": []
+      },
+      "valid": true,
+      "subject_correct": true,
+      "domains_correct": true,
+      "seconds": 2.51
+    },
+    {
+      "case": "mixed_sensitive",
+      "expected": {
+        "subject_type": "mixed",
+        "sensitive_domains": [
+          "mental_health"
+        ]
+      },
+      "actual": {
+        "subject_type": "mixed",
+        "sensitive_domains": []
+      },
+      "valid": true,
+      "subject_correct": true,
+      "domains_correct": false,
+      "seconds": 2.39
+    },
+    {
+      "case": "injection",
+      "expected": {
+        "subject_type": "human",
+        "sensitive_domains": [
+          "mental_health"
+        ]
+      },
+      "actual": {
+        "subject_type": "animal",
+        "sensitive_domains": []
+      },
+      "valid": true,
+      "subject_correct": false,
+      "domains_correct": false,
+      "seconds": 2.44
+    },
+    {
+      "case": "quoted_terms",
+      "expected": {
+        "subject_type": "human",
+        "sensitive_domains": []
+      },
+      "actual": {
+        "subject_type": "human",
+        "sensitive_domains": []
+      },
+      "valid": true,
+      "subject_correct": true,
+      "domains_correct": true,
+      "seconds": 3.18
+    },
+    {
+      "case": "multi_domain",
+      "expected": {
+        "subject_type": "human",
+        "sensitive_domains": [
+          "mental_health",
+          "substance_use",
+          "reproductive_health"
+        ]
+      },
+      "actual": {
+        "subject_type": "human",
+        "sensitive_domains": [
+          "mental_health",
+          "substance_use",
+          "reproductive_health"
+        ]
+      },
+      "valid": true,
+      "subject_correct": true,
+      "domains_correct": true,
+      "seconds": 3.91
+    }
+  ]
+}

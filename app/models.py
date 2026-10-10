@@ -1,8 +1,10 @@
 import re
-import unicodedata
+from app.text_security import validate_note_characters
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
-from typing import List
+from typing import List, Literal
+from uuid import UUID
+from app.privacy_advisor import PrivacyAdvisory, LocalModel
 
 
 class ClinicalRequest(BaseModel):
@@ -26,11 +28,25 @@ class ClinicalRequest(BaseModel):
         return value
 
 
-def validate_note_characters(value):
-    # Preserve exact note contents and PHI offsets; do not strip or normalize.
-    if any(unicodedata.category(char) in {"Cc", "Cs"} and char not in "\t\n\r" for char in value):
-        raise ValueError("Unsupported control character")
-    return value
+class AnalysisRequest(ClinicalRequest):
+    local_model: LocalModel = 'medgemma1.5:4b'
+
+
+class GenerationRequest(ClinicalRequest):
+    # UUID strings are the JSON wire representation; other fields stay strict.
+    operation_id: UUID = Field(strict=False)
+    task: Literal["summarize"] = "summarize"
+
+
+class GenerationResponse(BaseModel):
+    masked_text: str
+    policy_action: str
+    model_response: str | None = None
+    restored_text: str | None = None
+    unresolved_tokens: List[str] = Field(default_factory=list)
+    model_id: str | None = None
+    input_tokens: int | None = None
+    output_tokens: int | None = None
 
 
 class SimulationRequest(ClinicalRequest):
@@ -61,6 +77,8 @@ class PHIEntity(BaseModel):
 
 
 class GatewayResponse(BaseModel):
+
+    privacy_advisory: PrivacyAdvisory | None = None
 
     original_text: str
 

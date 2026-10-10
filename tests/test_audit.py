@@ -40,7 +40,7 @@ class AuditRouteTests(unittest.TestCase):
         original_limiter = app.state.request_limiter
         app.state.request_limiter = RequestLimiter()
         self.addCleanup(setattr, app.state, "request_limiter", original_limiter)
-        self.auth_environment = patch.dict(os.environ, {"GATEWAY_API_KEY": "test-key-" + "a" * 32})
+        self.auth_environment = patch.dict(os.environ, {"GATEWAY_API_KEY": "test-key-" + "a" * 32, "AUDIT_EXECUTION_SOURCE": "unit_test"})
         self.auth_environment.start()
         self.addCleanup(self.auth_environment.stop)
         self.original_store = app.state.audit_store
@@ -55,6 +55,24 @@ class AuditRouteTests(unittest.TestCase):
         self.client.close()
         app.state.audit_store = self.original_store
 
+    def test_restoration_limit_is_safe_audited_and_clears_mapping(self):
+        mapping = {"[PERSON_001]": "PRIVATE_VALUE" * 1000}
+        with patch("app.main.mask_phi_with_mapping", return_value=("[PERSON_001]", mapping)):
+            with self.assertLogs("gateway.security", level="INFO") as captured:
+                response = self.client.post("/simulate", json={
+                    "text": "Alice", "simulated_response": "[PERSON_001]" * 10,
+                })
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(response.json()["code"], "RESTORATION_LIMIT_EXCEEDED")
+        self.assertNotIn("PRIVATE_VALUE", response.text)
+        self.assertEqual(mapping, {})
+        self.assertEqual(self.store.events[-1].event_type, "failed")
+        self.assertEqual(self.store.events[-1].error_code, "REQUEST_ERROR")
+        self.assertEqual(self.store.events[-1].status_code, 422)
+        self.assertIn("restoration_limit_exceeded", "".join(captured.output))
+        self.assertNotIn("PRIVATE_VALUE", "".join(captured.output))
+        self.assertEqual(self.client.post("/simulate", json={"text": "Alice"}).status_code, 200)
+
     def test_success_has_correlated_events_without_sensitive_content(self):
         response = self.client.post("/simulate", json={
             "text": "Alice called.", "research_project": "PRIVATE_PROJECT",
@@ -62,6 +80,8 @@ class AuditRouteTests(unittest.TestCase):
         }, headers={"X-Request-ID": "PRIVATE_HEADER"})
         self.assertEqual(response.status_code, 200)
         start, finish = self.store.events
+        self.assertEqual(start.request_source, 'unit_test')
+        self.assertEqual(finish.request_source, 'unit_test')
         self.assertEqual(start.tester_id, "legacy")
         self.assertEqual(finish.tester_id, "legacy")
         self.assertEqual(start.event_type, "started")
@@ -82,6 +102,24 @@ class AuditRouteTests(unittest.TestCase):
                 response = self.client.post("/analyze", json={"text": text})
                 self.assertEqual(response.status_code, 200)
                 self.assertEqual(self.store.events[-1].policy_action, action)
+
+    def test_source_classification_and_untrusted_test_headers(self):
+        cases = [({}, 'api'), ({'X-Gateway-Client': 'ui'}, 'ui'),
+                 ({'X-Gateway-Client': 'unit_test'}, 'api'),
+                 ({'X-Gateway-Client': 'PRIVATE_VALUE'}, 'api'),
+                 ([('X-Gateway-Client','ui'), ('X-Gateway-Client','ui')], 'api')]
+        with patch.dict(os.environ, {'AUDIT_EXECUTION_SOURCE': 'live'}):
+            for headers, expected in cases:
+                before = len(self.store.events)
+                response = self.client.post('/analyze', json={'text':'Routine note'}, headers=headers)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual([e.request_source for e in self.store.events[before:]], [expected, expected])
+            self.client.post('/analyze', json={}, headers={'X-Gateway-Client': 'ui'})
+            self.assertEqual(self.store.events[-1].request_source, 'ui')
+        for source in ['unit_test', 'automated_test']:
+            with patch.dict(os.environ, {'AUDIT_EXECUTION_SOURCE': source}):
+                self.client.post('/analyze', json={'text':'Routine note'}, headers={'X-Gateway-Client': 'ui'})
+                self.assertEqual(self.store.events[-1].request_source, source)
 
     def test_blocked_simulation_is_audited(self):
         response = self.client.post("/simulate", json={"text": "Alice has depression"})
@@ -199,7 +237,7 @@ class PostgresIntegrationTests(unittest.TestCase):
         import psycopg
 
         database_url = os.environ["AUDIT_TEST_DATABASE_URL"]
-        event = AuditEvent(uuid4(), "/simulate", "completed", 200, "MASK", {"PERSON": 1})
+        event = AuditEvent(uuid4(), "/simulate", "completed", 200, "MASK", {"PERSON": 1}, request_source="unit_test")
         with patch.dict(os.environ, {"DATABASE_URL": database_url}):
             store = PostgresAuditStore()
             store.initialize()
@@ -208,11 +246,12 @@ class PostgresIntegrationTests(unittest.TestCase):
             try:
                 with psycopg.connect(database_url) as connection:
                     row = connection.execute(
-                        "SELECT entity_counts, policy_action, occurred_at FROM gateway_audit.events WHERE request_id = %s",
+                        "SELECT entity_counts, policy_action, occurred_at, request_source FROM gateway_audit.events WHERE request_id = %s",
                         (event.request_id,),
                     ).fetchone()
                 self.assertEqual(row[:2], ({"PERSON": 1}, "MASK"))
                 self.assertIsNotNone(row[2].tzinfo)
+                self.assertEqual(row[3], 'unit_test')
             finally:
                 with psycopg.connect(database_url) as connection:
                     connection.execute("DELETE FROM gateway_audit.events WHERE request_id = %s", (event.request_id,))

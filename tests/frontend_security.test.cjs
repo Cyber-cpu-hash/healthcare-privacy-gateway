@@ -2,6 +2,24 @@ const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const fs = require('node:fs');
+test('selected local model is sent only on analyze and stale results clear', async () => {
+  const s = setup();
+  s.element('api-key').value = 'k'.repeat(32);
+  s.element('note').value = 'Synthetic note';
+  s.element('local-model').value = 'llama3.2:3b';
+  let pending = s.fire('request-form', 'submit', {preventDefault(){}});
+  s.finish({ok:false,status:503,headers:{get(){return null;}}});
+  await pending;
+  assert.equal(JSON.parse(s.calls[0].options.body).local_model, 'llama3.2:3b');
+  s.element('raw-json').textContent = 'old result';
+  s.fire('local-model', 'change');
+  assert.equal(s.element('raw-json').textContent, '');
+  s.element('request-form').elements.mode.value = 'simulate';
+  pending = s.fire('request-form', 'submit', {preventDefault(){}});
+  s.finish({ok:false,status:503,headers:{get(){return null;}}});
+  await pending;
+  assert.equal(Object.hasOwn(JSON.parse(s.calls[1].options.body), 'local_model'), false);
+});
 function setup() {
   const elements = new Map();
   const handlers = {};
@@ -9,7 +27,7 @@ function setup() {
   let now = 0;
   const element = id => {
     if (!elements.has(id)) elements.set(id, {
-      value: '', textContent: '', hidden: false, type: id === 'api-key' ? 'password' : 'text',
+      value: id === 'local-model' ? 'medgemma1.5:4b' : id === 'synthetic-example' ? 'identifiers' : '', textContent: '', hidden: false, type: id === 'api-key' ? 'password' : 'text',
       classList: {toggle() {}}, events: {}, disabled: false,
       addEventListener(name, fn) { (this.events[name] ||= []).push(fn); },
       replaceChildren() { this.textContent = ''; }, setAttribute() {}, focus() {},
@@ -21,15 +39,17 @@ function setup() {
   const document = {getElementById: element, addEventListener(name, fn) { handlers['doc:'+name] = fn; }};
   const window = {addEventListener(name, fn) { handlers[name] = fn; }};
   let finishResponse;
-  const context = {document, window, Date: {now: () => now}, AbortController, TextEncoder,
+  const calls = [];
+  const context = {document, window, Date: {now: () => now}, AbortController, TextEncoder, crypto: require('node:crypto').webcrypto,
     performance: {now: () => now}, setTimeout(fn, ms) { const timer = {fn,ms}; timers.push(timer); return timer; },
     clearTimeout(timer) { if (timer) timer.cancelled = true; }, setInterval(fn) { handlers.tick = fn; },
-    fetch(url) { if (url === '/health') return Promise.resolve({ok:true,json:async()=>({status:'running'})});
+    fetch(url, options) { if (url === '/health') return Promise.resolve({ok:true,json:async()=>({status:'running'})});
+      calls.push({url, options});
       return new Promise(resolve => { finishResponse = resolve; }); }
   };
   vm.runInNewContext(fs.readFileSync('app/static/app.js','utf8'),context);
   const fire = (id, name, event = {}) => { let result; for (const fn of element(id).events[name] || []) result = fn(event); return result; };
-  return {element,fire,handlers,timers,advance(ms) { now += ms; },finish(response) { finishResponse(response); }};
+  return {element,fire,handlers,timers,calls,attempt() { return vm.runInNewContext('generationAttempt', context); },advance(ms) { now += ms; },finish(response) { finishResponse(response); }};
 }
 test('end session clears all fields and blocks a late response', async () => {
   const s = setup();
@@ -60,4 +80,55 @@ test('oversized paste is rejected and Unicode input is bounded without splitting
   assert.equal(prevented,true); assert.equal(field.value,'');
   field.value='😀'.repeat(20001); s.fire('note','input');
   assert.equal(field.value,'😀'.repeat(20000));
+});
+test('restoration-limit response gives a safe actionable message', async () => {
+  const s = setup();
+  s.element('api-key').value = 'k'.repeat(32);
+  s.element('note').value = 'Synthetic note';
+  const pending = s.fire('request-form','submit',{preventDefault(){}});
+  s.finish({ok:false,status:422,json:async()=>({code:'RESTORATION_LIMIT_EXCEEDED',detail:'untrusted text'}),headers:{get(){return null;}}});
+  await pending;
+  assert.match(s.element('error').textContent,/100,000/);
+  assert.doesNotMatch(s.element('error').textContent,/untrusted text/);
+  assert.equal(s.element('result-content').hidden,true);
+});
+
+test('generation reuses operation ID after ambiguous failure and sends no simulated response', async () => {
+  const s = setup();
+  s.element('api-key').value = 'k'.repeat(32);
+  s.element('note').value = 'Synthetic note';
+  s.element('simulated-response').value = 'must not send';
+  s.element('request-form').elements.mode.value = 'generate';
+  const submit = async () => {
+    const pending = s.fire('request-form', 'submit', {preventDefault(){}});
+    s.finish({ok:false,status:503,json:async()=>({detail:'untrusted'}),headers:{get(){return null;}}});
+    await pending;
+  };
+  await submit(); await submit();
+  const first = JSON.parse(s.calls[0].options.body);
+  const second = JSON.parse(s.calls[1].options.body);
+  assert.equal(s.calls[0].url, '/generate');
+  assert.equal(s.calls[0].options.headers['X-Gateway-Client'], 'ui');
+  assert.equal(first.operation_id, second.operation_id);
+  assert.equal(first.simulated_response, undefined);
+  assert.doesNotMatch(s.element('error').textContent, /untrusted/);
+  s.element('note').value = 'Different synthetic note';
+  await submit();
+  assert.notEqual(JSON.parse(s.calls[2].options.body).operation_id, first.operation_id);
+});
+
+test('clear, reset, input edits and session cleanup discard cached secrets', async () => {
+  for (const [id, event] of [['clear-key','click'], ['reset','click'], ['load-sample','click'],
+                            ['api-key','input'], ['note','input'], ['project','input'], ['end-session','click']]) {
+    const s = setup();
+    s.element('api-key').value = 'k'.repeat(32);
+    s.element('note').value = 'Private synthetic note';
+    s.element('request-form').elements.mode.value = 'generate';
+    const pending = s.fire('request-form','submit',{preventDefault(){}});
+    s.finish({ok:false,status:503,json:async()=>({code:'GENERATION_DISABLED'}),headers:{get(){return null;}}});
+    await pending;
+    assert.ok(s.attempt());
+    s.fire(id, event);
+    assert.equal(s.attempt(), null, id);
+  }
 });

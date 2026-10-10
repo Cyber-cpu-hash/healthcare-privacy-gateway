@@ -10,14 +10,24 @@ from fastapi.routing import APIRoute
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import JSONResponse
 
-from app.audit import AuditEvent, AuditUnavailable
+from app.audit import AuditEvent, AuditUnavailable, execution_source
 from app.auth import verify_api_key
+from app.bedrock import GenerationError
+from app.masking import RestorationLimitExceeded
 
 
 def record_decision(request: Request | None, entities: list, action: str):
     if request is not None:
         request.state.audit_counts = dict(Counter(e["entity_type"] for e in entities))
         request.state.audit_action = action
+
+
+def request_source(request):
+    source = execution_source()
+    if source != "live":
+        return source
+    # Informational client hint, never an authorization or quota decision.
+    return "ui" if request.headers.getlist("X-Gateway-Client") == ["ui"] else "api"
 
 
 class AuditedRoute(APIRoute):
@@ -29,15 +39,18 @@ class AuditedRoute(APIRoute):
             started = perf_counter()
             store = request.app.state.audit_store
             headers = {"X-Request-ID": str(request_id)}
+            request.state.audit_request_id = request_id
+            source = request_source(request)
             # Authenticate before parsing clinical input or attempting DB writes.
             try:
                 tester_id = verify_api_key(request.headers.get("X-API-Key"))
+                request.state.audit_tester_id = tester_id
             except HTTPException as exc:
                 return JSONResponse({"detail": exc.detail}, status_code=exc.status_code, headers=headers)
             try:
                 await run_in_threadpool(store.write, AuditEvent(
                     request_id=request_id, endpoint=self.path, event_type="started",
-                    tester_id=tester_id,
+                    tester_id=tester_id, request_source=source,
                 ))
             except AuditUnavailable:
                 request.state.security_failure = "audit_unavailable"
@@ -48,6 +61,17 @@ class AuditedRoute(APIRoute):
             error_code = None
             try:
                 response = await handler(request)
+            except GenerationError as exc:
+                error_code = "REQUEST_ERROR"
+                request.state.security_failure = exc.code.lower()
+                response = JSONResponse({"detail": "Generation could not be completed", "code": exc.code}, status_code=exc.status)
+            except RestorationLimitExceeded:
+                error_code = "REQUEST_ERROR"
+                request.state.security_failure = "restoration_limit_exceeded"
+                response = JSONResponse({
+                    "detail": "Restored response exceeds the 100,000-character limit. Shorten the response or reduce repeated placeholders.",
+                    "code": "RESTORATION_LIMIT_EXCEEDED",
+                }, status_code=422)
             except RequestValidationError:
                 # FastAPI's default validation detail can echo clinical input.
                 error_code = "VALIDATION_ERROR"
@@ -71,6 +95,8 @@ class AuditedRoute(APIRoute):
                     duration_ms=max(0, round((perf_counter() - started) * 1000)),
                     error_code=error_code,
                     tester_id=tester_id,
+                    model_metadata=getattr(request.state, "model_metadata", {}),
+                    request_source=source,
                 ))
             except AuditUnavailable:
                 request.state.security_failure = "audit_unavailable"

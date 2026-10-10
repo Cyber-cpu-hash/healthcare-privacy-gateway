@@ -3,7 +3,7 @@
 Local prototype for synthetic or already de-identified clinical notes.
 
 Open `/app/` on your gateway to use the research workspace. The UI supports PHI
-analysis and local round-trip simulation with a tester API key. It is served by
+analysis, local round-trip simulation, and optional cloud summaries with a tester API key. It is served by
 FastAPI with no separate frontend server, build step, external assets, or analytics.
 Keys and notes stay in page memory, never browser storage; leaving/reloading clears
 them. End session or five minutes of inactivity clears the key, inputs, and results;
@@ -35,13 +35,13 @@ input and produce a sanitized security event.
 - `simulated_response`: optional/null or a strict string up to 20,000 characters.
   Empty responses remain valid for simulation.
 
-Text fields reject Unicode control characters (except tab, CR and LF) and lone
-surrogates. Clinical Unicode, punctuation, and whitespace are preserved exactly;
+Text fields reject Unicode control characters (except tab, CR and LF), format
+characters (including zero-width/bidirectional markers), and lone surrogates. Clinical Unicode, punctuation, and whitespace are preserved exactly;
 no stripping or normalization changes PHI offsets. Code-like strings remain inert
 data. These rules do not replace safe frontend rendering, parameterized SQL, or
 future LLM prompt-injection defenses. The 100 KiB overall body limit still applies.
 
-`/analyze` and `/simulate` require an API key in the `X-API-Key` header.
+`/analyze`, `/simulate`, and `/generate` require an API key in the `X-API-Key` header.
 Only one `X-API-Key` header is accepted, with a maximum value length of 128 UTF-8
 bytes. Duplicate or oversized keys return a generic 401. Missing, malformed and
 incorrect keys count toward a per-IP failure quota: the first 20 failures in a
@@ -50,7 +50,7 @@ incorrect keys count toward a per-IP failure quota: the first 20 failures in a
 still work from that IP and retain their own processing quotas. Server-side auth
 configuration errors return 503 without consuming failure quotas.
 
-Failure counters reset on process restart, apply to both processing endpoints,
+Failure counters reset on process restart, apply to all three processing endpoints,
 and track at most 4,096 IPs per worker. When full, new invalid clients receive 429
 until an entry expires. The app uses its ASGI client address; the EC2 Nginx proxy
 overwrites forwarded headers, and Uvicorn trusts only loopback proxies. These
@@ -177,7 +177,7 @@ be identified as tokens and remain unchanged.
 
 `BLOCK` returns no simulated or restored response. `ALLOW` and `MASK` both use
 the masked text for the default local echo (with no detections, it is unchanged).
-No outbound cloud path is implemented yet. When audit logging is enabled, both
+The separate `/generate` endpoint provides an optional, disabled-by-default cloud generation path. When audit logging is enabled, both
 processing endpoints write audit events to PostgreSQL.
 
 Mappings are held only in the handler's local memory and cleared in `finally`,
@@ -280,7 +280,7 @@ implemented here. No AWS resources have been provisioned or connected.
 `gateway_audit.events` stores a database timestamp, generated request UUID,
 endpoint, event type, HTTP status, policy action, counts by retained entity type,
 unresolved-token count, elapsed milliseconds, and a fixed error code. Counts are
-detected occurrences after overlap removal, not unique token counts. Elapsed
+masked spans after overlap union, not unique token counts. Elapsed
 time includes the initial audit write but excludes the final audit write.
 
 No clinical text, masked text, original values, token mappings, unresolved-token
@@ -316,3 +316,19 @@ LIMIT 50;
 Storage uses parameterized inserts and Psycopg connection contexts to commit
 successful writes and close connections. See the
 [Psycopg documentation](https://www.psycopg.org/psycopg3/docs/basic/usage.html).
+
+Restoration is limited to 100,000 Unicode characters per response. The gateway
+counts the expanded size before substitution and rejects oversized output with
+HTTP 422 and code `RESTORATION_LIMIT_EXCEEDED`; it does not truncate the result.
+Rejections are audited as failed requests (`REQUEST_ERROR`) and recorded as
+`restoration_limit_exceeded` security events without text or token mappings.
+## Bedrock integration
+
+The optional `/generate` endpoint summarizes masked notes using Bedrock, then
+restores identifiers locally. It is disabled by default and requires PostgreSQL
+auditing and durable attempt reservations. See [Bedrock setup and evaluation](deploy/ec2/BEDROCK.md)
+before enabling it. A Cloud summary workflow is available in `/app/`.
+
+## OpenAI integration
+
+The same `/generate` endpoint also supports OpenAI with server-selected provider configuration. See [OpenAI setup](deploy/ec2/OPENAI.md). Both providers share privacy checks, audit requirements, daily quotas and duplicate prevention.
