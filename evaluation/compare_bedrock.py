@@ -20,6 +20,8 @@ def main():
         return
     if os.environ.get("BEDROCK_ENABLED", "false").lower() != "true" or os.environ.get("AUDIT_LOGGING_ENABLED", "false").lower() != "true":
         parser.error("Live evaluation requires explicit BEDROCK_ENABLED=true and AUDIT_LOGGING_ENABLED=true.")
+    if os.environ.get("GENERATION_PROVIDER", "bedrock") != "bedrock":
+        parser.error("Bedrock evaluation requires GENERATION_PROVIDER=bedrock; no calls made.")
     keys = json.loads(os.environ["GATEWAY_API_KEYS"]) if "GATEWAY_API_KEYS" in os.environ else {"legacy": os.environ.get("GATEWAY_API_KEY", "")}
     # Use a dedicated evaluation tester with >=80 daily requests available.
     tester = os.environ.get("BEDROCK_EVALUATION_TESTER", "evaluation")
@@ -28,6 +30,7 @@ def main():
     from fastapi.testclient import TestClient
     os.environ["AUDIT_EXECUTION_SOURCE"] = "automated_test"
     from app.main import app
+    from app.bedrock import MODELS
     results = []
     destination = Path(args.output)
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -38,6 +41,8 @@ def main():
                 started = time.monotonic()
                 response = client.post("/generate", json={"text": case["text"], "operation_id": str(uuid4())})
                 body = response.json()
+                if response.status_code == 200 and body.get("policy_action") != "BLOCK" and body.get("model_id") != MODELS[model]:
+                    raise SystemExit("Stopped: response model does not match the requested Bedrock model.")
                 summary = body.get("restored_text") or ""
                 results.append({
                     "case_id": case["id"], "model": model,

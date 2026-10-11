@@ -1,5 +1,5 @@
 {
-  "version": "demo-2026-10-10.1",
+  "version": "demo-2026-10-10.2",
   "approved_contexts": [
     "analyze:local",
     "simulate:local",

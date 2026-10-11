@@ -107,6 +107,20 @@ class AdapterTests(unittest.TestCase):
         response["output"]["message"]["content"] = [{"toolUse": {"name": "exec"}}]
         self.assertIn("error", invoke(MagicMock(converse=MagicMock(return_value=response)), converse_payload("note", MODELS["nova-2-lite"])))
 
+    def test_local_deadline_override_does_not_extend_cloud_default(self):
+        from app.bedrock import run_worker
+        for options, expected in [({}, 25), ({'deadline_seconds': 40}, 40)]:
+            context = MagicMock()
+            reader, writer = MagicMock(), MagicMock()
+            context.Pipe.return_value = reader, writer
+            reader.poll.return_value = False
+            with patch('app.bedrock.multiprocessing.get_context', return_value=context):
+                with self.assertRaises(GenerationError):
+                    run_worker({}, MagicMock(), **options)
+            reader.poll.assert_called_once_with(expected)
+            context.Process.return_value.terminate.assert_called_once()
+            reader.close.assert_called_once()
+
     def test_provider_deadline_terminates_worker(self):
         context = MagicMock()
         reader, writer = MagicMock(), MagicMock()
@@ -139,6 +153,13 @@ class FakePostgres(PostgresAuditStore):
         if self.fail_final and event.event_type != "started":
             raise AuditUnavailable()
         self.events.append(event)
+
+    def generation_eligibility(self, tester, operation, daily):
+        if (tester, operation) in self.operations:
+            return 'duplicate'
+        if sum(t == tester for t, _ in self.operations) >= daily:
+            return 'budget'
+        return 'eligible'
 
     def reserve_generation(self, tester, operation, request, daily):
         if (tester, operation) in self.operations:
@@ -174,6 +195,28 @@ class GenerationRouteTests(unittest.TestCase):
             subject_type='human', original_reviewed=True, masked_reviewed=True, sensitive_domains=[], residual_identifiers=False, uncertain=False)))
         self.reviewer = reviewer.start()
         self.addCleanup(reviewer.stop)
+
+    def test_duplicate_and_budget_skip_local_inference(self):
+        operation = str(uuid4())
+        self.assertEqual(self.post(operation_id=operation).status_code, 200)
+        self.reviewer.reset_mock()
+        self.assertEqual(self.post(operation_id=operation).status_code, 409)
+        self.reviewer.assert_not_called()
+        self.assertEqual(self.post().status_code, 200)
+        self.reviewer.reset_mock()
+        self.assertEqual(self.post().status_code, 429)
+        self.reviewer.assert_not_called()
+        self.assertEqual(self.generate.call_count, 2)
+
+    def test_final_reservation_remains_authoritative_after_early_check(self):
+        for reservation, status in [('duplicate', 409), ('budget', 429), ('invalid', 503)]:
+            with patch.object(self.store, 'reserve_generation', return_value=reservation):
+                self.assertEqual(self.post().status_code, status)
+        self.generate.assert_not_called()
+        with patch.object(self.store, 'generation_eligibility', side_effect=AuditUnavailable()):
+            self.reviewer.reset_mock()
+            self.assertEqual(self.post().status_code, 503)
+            self.reviewer.assert_not_called()
 
     def test_local_advisory_never_changes_routing(self):
         from app.privacy_advisor import PrivacyAdvisory, Labels
@@ -221,7 +264,9 @@ class GenerationRouteTests(unittest.TestCase):
     def test_block_disabled_invalid_and_unauthenticated_never_call_provider(self):
         self.assertEqual(self.post(text="Alice has depression").json()["policy_action"], "BLOCK")
         for text in ["The patient has depression", "Major depressive disorder",
-                     "Contraceptive counseling", "Opioid use disorder"]:
+                     "Contraceptive counseling", "Opioid use disorder",
+                     "Patient is HIV_positive.", "SUBSTANCE_USE_DISORDER",
+                     "mental\u203fhealth"]:
             response = self.post(text=text)
             self.assertEqual(response.status_code, 200)
             self.assertEqual(response.json()["policy_action"], "BLOCK")
@@ -269,7 +314,7 @@ class GenerationRouteTests(unittest.TestCase):
         self.assertEqual(self.post().status_code, 502)
         self.assertEqual(self.post().status_code, 429)
         self.assertEqual(self.generate.call_count, 2)
-        with patch.object(self.store, "reserve_generation", side_effect=AuditUnavailable()):
+        with patch.object(self.store, "generation_eligibility", side_effect=AuditUnavailable()):
             self.assertEqual(self.post().status_code, 503)
         self.assertEqual(self.generate.call_count, 2)
 
@@ -337,15 +382,20 @@ class ReservationIntegrationTests(unittest.TestCase):
             store = PostgresAuditStore()
             store.initialize()
             try:
+                for _ in range(3):
+                    self.assertEqual(store.generation_eligibility(tester, operation, 2), 'eligible')
                 with ThreadPoolExecutor(max_workers=4) as pool:
                     results = list(pool.map(lambda _: store.reserve_generation(tester, operation, uuid4(), 2), range(4)))
                 self.assertEqual(results.count("reserved"), 1)
                 self.assertEqual(results.count("duplicate"), 3)
+                self.assertEqual(store.generation_eligibility(tester, operation, 2), 'duplicate')
+                self.assertEqual(store.generation_eligibility(tester, uuid4(), 2), 'eligible')
                 self.assertEqual(PostgresAuditStore().reserve_generation(tester, operation, uuid4(), 2), "duplicate")
                 with ThreadPoolExecutor(max_workers=4) as pool:
                     results = list(pool.map(lambda _: store.reserve_generation(tester, uuid4(), uuid4(), 2), range(4)))
                 self.assertEqual(results.count("reserved"), 1)
                 self.assertEqual(results.count("budget"), 3)
+                self.assertEqual(store.generation_eligibility(tester, uuid4(), 2), 'budget')
             finally:
                 with psycopg.connect(database) as connection:
                     connection.execute("DELETE FROM gateway_audit.generation_attempts WHERE tester_id = %s", (tester,))

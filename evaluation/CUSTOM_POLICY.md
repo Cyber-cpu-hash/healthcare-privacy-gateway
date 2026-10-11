@@ -4,7 +4,7 @@ The gateway loads `app/privacy_policy.json` for each processing request. Set the
 
 ## Rules and precedence
 
-Each rule has an ID, description, action, match type and value. Pattern rules also have a category. Patterns run on NFKC/case-normalized text with punctuation converted to word separators. Negation and animal mentions do not override rules. Regular-expression matching has a per-rule timeout; configuration is limited to 32 rules and 64 KiB.
+Each rule has an ID, description, action, match type and value. Pattern rules also have a category. Patterns run on NFKC/case-normalized text with punctuation, including underscores and other Unicode connector punctuation, converted to word separators. Original input and masking offsets are preserved. Negation and animal mentions do not override rules. Regular-expression matching has a per-rule timeout; configuration is limited to 32 rules and 64 KiB.
 
 - `pattern` rules support `BLOCK` only, withholding the entire request from cloud generation. Section removal is not implemented.
 - `entity_type` rules support `BLOCK` or `MASK` and match all source types retained during overlap resolution.

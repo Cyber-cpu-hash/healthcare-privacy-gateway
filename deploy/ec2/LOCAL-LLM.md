@@ -147,3 +147,25 @@ References: [Linux installation](https://docs.ollama.com/linux),
 [Gemma 3 1B](https://ollama.com/library/gemma3:1b).
 [MedGemma 1.5 4B](https://ollama.com/library/medgemma1.5:4b).
 [Llama 3.2 3B](https://ollama.com/library/llama3.2:3b).
+
+
+## October 11 m7i.xlarge resource tuning
+
+Ollama is capped at 300% CPU (three CPUs' worth). Inference remains at two threads:
+three-thread tests were slower, including a warm Llama comparison (about 6.2
+seconds with two threads versus 6.8 seconds with three). The CPU quota is a
+ceiling, not a reservation or requirement to use three threads.
+The 7 GiB memory high threshold, 8 GiB hard cap, one loaded model and one parallel
+inference remain unchanged. Both service default and advisory requests keep the
+model loaded for five minutes after use. Switching models can still require loading.
+
+Local advisory HTTP timeout is 35 seconds and its isolated worker deadline is
+40 seconds. The shared runner accepts a caller-specific deadline; cloud generation
+retains its 25-second default. Nginx waits up to 90 seconds for an upstream read,
+and the browser aborts at 105 seconds, allowing for serial advisory plus cloud
+processing and database/masking overhead. These transport limits are not a single
+whole-request server deadline. Upload limits and rate/concurrency quotas remain.
+
+Input remains 3,000 UTF-8 bytes for the original/masked JSON pair, context 4,096
+tokens, output 128 tokens. Resource tuning does not establish better privacy
+classification. Compare speed and availability separately from model accuracy.

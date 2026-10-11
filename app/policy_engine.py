@@ -84,7 +84,12 @@ def load_policy():
 
 
 def matching_rules(policy, text, entities):
-    words = ' '.join(regex.findall(r'\w+', classification_text(text)))
+    # Unicode word characters include connector punctuation (notably '_').
+    # Treat these as separators too, so HIV_positive and substance_use_disorder
+    # match the same rules as their space-separated forms. Original PHI offsets
+    # and text used for masking/restoration remain untouched.
+    normalized = regex.sub(r'\p{Pc}+', ' ', classification_text(text))
+    words = ' '.join(regex.findall(r'\w+', normalized))
     kinds = {kind for entity in entities for kind in entity.get('source_entity_types', [entity['entity_type']])}
     try:
         return [rule for rule in policy.rules if (

@@ -15,7 +15,7 @@ Environment=OLLAMA_CONTEXT_LENGTH=2048
 Environment=OLLAMA_NUM_PARALLEL=1
 Environment=OLLAMA_MAX_LOADED_MODELS=1
 Environment=OLLAMA_MAX_QUEUE=2
-Environment=OLLAMA_KEEP_ALIVE=60s
+Environment=OLLAMA_KEEP_ALIVE=5m
 Environment=OLLAMA_DEBUG=false
 StateDirectory=ollama
 StateDirectoryMode=0700
@@ -30,7 +30,7 @@ ProtectHome=true
 LimitCORE=0
 MemoryHigh=7G
 MemoryMax=8G
-CPUQuota=200%
+CPUQuota=300%
 CPUWeight=20
 TasksMax=128
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6

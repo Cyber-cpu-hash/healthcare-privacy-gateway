@@ -24,12 +24,12 @@ class PairedReviewTests(unittest.TestCase):
 
     def test_strict_output_and_pair_sent_locally(self):
         clean = dict(subject_type='human', original_reviewed=True, masked_reviewed=True, sensitive_domains=[], residual_identifiers=False, uncertain=False)
-        with patch.object(gate, 'run_worker', return_value={'labels': clean}) as worker:
+        with patch.object(gate, 'run_worker', return_value={'model_digest': 'sha256:' + 'a' * 64, 'labels': clean}) as worker:
             result = gate.review('SYNTHETIC_NAME', '[PERSON_001]')
             self.assertEqual(result.mode, 'advisory')
             self.assertIn('SYNTHETIC_NAME', worker.call_args.args[0]['text']['original'])
             self.assertNotIn('SYNTHETIC_NAME', result.model_dump_json())
         for change in [{'original_reviewed':False}, {'masked_reviewed':False}, {'uncertain':'false'},
                        {'sensitive_domains':['unknown']}, {'reason':'PRIVATE'}, {'sensitive_domains':['hiv','hiv']}]:
-            with patch.object(gate, 'run_worker', return_value={'labels':{**clean, **change}}):
+            with patch.object(gate, 'run_worker', return_value={'model_digest': 'sha256:' + 'a' * 64, 'labels':{**clean, **change}}):
                 self.assertEqual(gate.review('note', 'note').status, 'unavailable')

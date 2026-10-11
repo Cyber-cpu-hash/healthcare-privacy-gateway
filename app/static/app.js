@@ -244,7 +244,7 @@ form.addEventListener('submit', async event => {
   const controller = new AbortController();
   const requestVersion = sessionVersion;
   activeRequest = controller;
-  const timeout = setTimeout(() => controller.abort(), 75000);
+  const timeout = setTimeout(() => controller.abort(), 105000);
   const started = performance.now();
   try {
     const response = await fetch(`/${workflow}`, {method: 'POST', headers: {'Content-Type': 'application/json', 'X-API-Key': key, 'X-Gateway-Client': 'ui'}, body: encoded, signal: controller.signal, cache: 'no-store', credentials: 'omit', redirect: 'error'});

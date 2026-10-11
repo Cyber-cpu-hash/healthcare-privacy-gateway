@@ -49,6 +49,19 @@ class PolicyTests(unittest.TestCase):
         self.assertNotIn('private-study', result.model_dump_json())
         self.assertEqual(len(result.sha256), 64)
 
+    def test_connector_separators_cannot_bypass_topic_rules(self):
+        for separator in [' ', '_', '__', '-', '/', '\t', '\n', '\uff3f', '\u203f', '\u2040', '\u2054']:
+            for words, rule_id in [(['HIV', 'positive'], 'BLOCK_HIV'),
+                                   (['SUBSTANCE', 'USE', 'DISORDER'], 'BLOCK_SUBSTANCE_USE'),
+                                   (['mental', 'health'], 'BLOCK_MENTAL_HEALTH')]:
+                text = 'Patient: ' + separator.join(words) + '.'
+                with self.subTest(text=text):
+                    result = decide(text, [], 'generate', 'openai')
+                    self.assertEqual(result.action, 'BLOCK')
+                    self.assertIn(rule_id, result.matched_rule_ids)
+        for text in ['archive_file', 'braids_style', 'routine_followup']:
+            self.assertEqual(decide(text, [], 'generate', 'openai').action, 'ALLOW')
+
     def test_context_must_be_server_approved(self):
         self.base['approved_contexts'] = ['analyze:local']
         self.write(self.base)

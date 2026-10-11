@@ -7,9 +7,10 @@ hospital-local installation.
 
 ## Before enabling
 
-1. Apply all SQL migrations as the database owner, including `003_generation.sql`.
+1. Apply all SQL migrations as the database owner, including `005_generation_eligibility.sql`.
    Grant the runtime role EXECUTE on
-   `gateway_audit.reserve_generation(text, uuid, uuid, integer)`. Preserve its
+   `gateway_audit.reserve_generation(text, uuid, uuid, integer)` and
+   `gateway_audit.generation_eligibility(text, uuid, integer)`. Preserve its
    existing INSERT-only audit permissions; do not grant direct access to the
    generation-attempt ledger. Keep the function owned by the schema owner.
 2. Install requirements with the EC2 constraints and run the backend/frontend tests.

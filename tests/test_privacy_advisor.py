@@ -48,7 +48,7 @@ class AdvisorTests(unittest.TestCase):
         connection.getresponse.return_value.read.return_value = json.dumps(raw).encode()
         with patch.object(advisor.http.client, 'HTTPConnection', return_value=connection) as factory:
             result = advisor.invoke('synthetic')
-        factory.assert_called_once_with('127.0.0.1', 11434, timeout=20)
+        factory.assert_called_once_with('127.0.0.1', 11434, timeout=35)
         self.assertEqual(connection.request.call_args.args[:2], ('POST', '/api/chat'))
         self.assertEqual(connection.getresponse.return_value.read.call_args.args, (16385,))
         connection.close.assert_called_once()
@@ -103,10 +103,13 @@ class AdvisorTests(unittest.TestCase):
 
     def test_selected_model_preserved_in_success_and_skipped_results(self):
         for model in advisor.ALLOWED_MODELS:
-            with patch.object(advisor, 'run_worker', return_value={'labels': {
+            with patch.object(advisor, 'run_worker', return_value={'model_digest': 'sha256:' + 'a' * 64, 'labels': {
                     'subject_type': 'human', 'sensitive_domains': [], 'original_reviewed': True, 'masked_reviewed': True, 'residual_identifiers': False, 'uncertain': False}}) as worker:
                 result = advisor.review('note', 'note', model)
+                self.assertEqual(result.status, 'complete')
+                self.assertEqual(result.model_digest, 'sha256:' + 'a' * 64)
                 self.assertEqual(result.model_id, model)
+                self.assertEqual(worker.call_args.kwargs, {'deadline_seconds': 40})
                 self.assertEqual(worker.call_args.args[0], {'text': {'original': 'note', 'masked': 'note'}, 'model': model})
                 self.assertEqual(advisor.review('x' * 3001, 'note', model).model_id, model)
             request = SimpleNamespace(state=SimpleNamespace())
@@ -115,3 +118,37 @@ class AdvisorTests(unittest.TestCase):
             reviewer.assert_called_once_with('note', 'note', model)
             self.assertEqual(request.state.privacy_advisory['model_id'], model)
             self.assertEqual(response.policy_action, 'ALLOW')
+
+    def test_default_and_version_metadata(self):
+        self.assertEqual(AnalysisRequest(text='note').local_model, advisor.MODEL)
+        result = advisor.PrivacyAdvisory(status='disabled')
+        self.assertEqual(result.prompt_version, advisor.fingerprint(advisor.PROMPT))
+        self.assertEqual(result.schema_version, advisor.fingerprint(advisor.Labels.model_json_schema()))
+        self.assertNotEqual(result.prompt_version, advisor.fingerprint(advisor.PROMPT + 'changed'))
+        self.assertIsNone(result.model_digest)
+
+    def test_digest_lookup_is_bounded_and_exact(self):
+        connection = MagicMock()
+        response = connection.getresponse.return_value
+        response.status = 200
+        response.read.return_value = json.dumps({'models': [{'name': advisor.MODEL, 'digest': 'a' * 64}]}).encode()
+        with patch.object(advisor.http.client, 'HTTPConnection', return_value=connection):
+            self.assertEqual(advisor.model_digest(advisor.MODEL), 'sha256:' + 'a' * 64)
+            for models in [[], [{'name': advisor.MODEL, 'digest': 'invalid'}],
+                           [{'name': 'other', 'digest': 'a' * 64}]]:
+                response.read.return_value = json.dumps({'models': models}).encode()
+                with self.assertRaises(ValueError):
+                    advisor.model_digest(advisor.MODEL)
+        connection.request.assert_called_with('GET', '/api/tags')
+        response.read.assert_called_with(advisor.MAX_RESPONSE_BYTES + 1)
+
+    def test_worker_rejects_changed_model_and_preserves_digest(self):
+        connection = MagicMock()
+        payload = {'model': advisor.MODEL, 'text': 'synthetic'}
+        digest = 'sha256:' + 'a' * 64
+        with patch.object(advisor, 'invoke', return_value={'synthetic': True}), patch.object(advisor, 'model_digest', return_value=digest):
+            advisor._worker(connection, payload)
+        self.assertEqual(connection.send.call_args.args[0]['model_digest'], digest)
+        with patch.object(advisor, 'invoke', return_value={}), patch.object(advisor, 'model_digest', side_effect=[digest, 'sha256:' + 'b' * 64]):
+            advisor._worker(connection, payload)
+        connection.send.assert_called_with({'error': 'unavailable'})

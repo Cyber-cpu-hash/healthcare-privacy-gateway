@@ -82,6 +82,17 @@ class PostgresAuditStore:
         except Exception:
             raise AuditUnavailable("Audit database unavailable") from None
 
+    def generation_eligibility(self, tester_id, operation_id, daily_limit):
+        """Read-only early rejection; reserve_generation remains authoritative."""
+        try:
+            with self._connect() as connection:
+                return connection.execute(
+                    "SELECT gateway_audit.generation_eligibility(%s, %s, %s)",
+                    (tester_id, operation_id, daily_limit),
+                ).fetchone()[0]
+        except Exception:
+            raise AuditUnavailable("Audit database unavailable") from None
+
     def reserve_generation(self, tester_id, operation_id, request_id, daily_limit):
         try:
             with self._connect() as connection:

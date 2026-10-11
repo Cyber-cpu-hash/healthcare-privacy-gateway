@@ -159,6 +159,20 @@ def generate_request(request: GenerationRequest, http_request: Request):
             return GenerationResponse(masked_text=masked_text, policy_action=action, policy=decision)
         # Validate before reserving budget or creating a provider client.
         validate_payload(masked_text, settings)
+        # This read-only check avoids local inference for already rejected work.
+        # A concurrent request can still reserve first; retain the atomic check below.
+        try:
+            eligibility = store.generation_eligibility(
+                http_request.state.audit_tester_id, request.operation_id, settings.daily_requests,
+            )
+        except AuditUnavailable:
+            raise GenerationError("GENERATION_AUDIT_UNAVAILABLE") from None
+        if eligibility == "duplicate":
+            raise GenerationError("GENERATION_ALREADY_ATTEMPTED", 409)
+        if eligibility == "budget":
+            raise GenerationError("GENERATION_DAILY_LIMIT", 429)
+        if eligibility != "eligible":
+            raise GenerationError("GENERATION_AUDIT_UNAVAILABLE")
         advisory = review_privacy(request.text, masked_text)
         http_request.state.privacy_advisory = advisory.model_dump()
         # Advisory only: findings and review availability never change routing.

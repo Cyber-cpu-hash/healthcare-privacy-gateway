@@ -9,3 +9,13 @@ Both response types now use privacy_advisory with mode, model_id, status, labels
 The combined original/masked JSON limit is 3,000 UTF-8 bytes, including formatting. Oversized inputs skip review, without truncation. The UI displays one advisory panel in either workflow. Empty topics are valid and do not establish safety. Every finding, uncertainty and unavailable/disabled status remains advisory only; deterministic routing, masking and provider safeguards remain enforced. Rule-blocked generation skips the model, while Analyze can still review a blocked synthetic example.
 
 Older model comparison scores used earlier prompts and are not validation of this unified prompt. Re-evaluate on reviewed synthetic inputs before relying on its accuracy.
+
+
+Analyze defaults to Llama 3.2 3B, matching the UI and cloud summary advisory.
+New advisory records include content hashes in `prompt_version`, `schema_version`
+and `inference_version`, and the installed Ollama manifest `model_digest` for
+completed reviews. The loopback worker reads the model digest before and after
+inference and discards results if the tag changed. Keep model updates out of active
+test runs; these checks are provenance, not a cryptographic attestation of inference.
+Skipped/unavailable reviews have a null model digest. No note content is hashed.
+Historical audit rows remain unchanged. Advisory findings never change routing.

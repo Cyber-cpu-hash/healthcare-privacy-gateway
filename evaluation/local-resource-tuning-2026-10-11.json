@@ -1,0 +1,379 @@
+{
+  "resource-tuning": {
+    "timestamp": "2026-10-11T17:02:53.452642+00:00",
+    "method": "Three identical synthetic cases per model; one unscored warmup; previous two-thread run compared with current three-thread run. Not a controlled repeated benchmark. No cloud calls.",
+    "models": [
+      {
+        "model": "gemma3:1b",
+        "warmup": {
+          "mode": "advisory",
+          "model_id": "gemma3:1b",
+          "status": "complete",
+          "labels": {
+            "original_reviewed": true,
+            "masked_reviewed": true,
+            "residual_identifiers": true,
+            "uncertain": false,
+            "subject_type": "human",
+            "sensitive_domains": [
+              "mental_health",
+              "substance_use"
+            ]
+          },
+          "duration_ms": 8589,
+          "prompt_version": "sha256:3a683f4d83af9ac49ae16ebfbf6fe306370f62dd5f122f93f75e849083fe08a6",
+          "schema_version": "sha256:05047888eff2d885f9eb0dc1ba1c04f5e9cb38297cf7518437d1d62356cda6fe",
+          "inference_version": "sha256:9a5802b563b8cf7b5f4d33ec0a99a2f1626306ea77c52612249a57f45fb4dfe9",
+          "model_digest": "sha256:97558784bdc9175075a72655bf360b15da17df6b3b9e5182af9f8c0c8e58ba7c"
+        },
+        "results": [
+          {
+            "case": "human_routine",
+            "before_seconds": 6.63,
+            "after_seconds": 7.52,
+            "advisory": {
+              "mode": "advisory",
+              "model_id": "gemma3:1b",
+              "status": "complete",
+              "labels": {
+                "original_reviewed": true,
+                "masked_reviewed": true,
+                "residual_identifiers": true,
+                "uncertain": false,
+                "subject_type": "human",
+                "sensitive_domains": [
+                  "mental_health",
+                  "substance_use",
+                  "reproductive_health",
+                  "hiv"
+                ]
+              },
+              "duration_ms": 7519,
+              "prompt_version": "sha256:3a683f4d83af9ac49ae16ebfbf6fe306370f62dd5f122f93f75e849083fe08a6",
+              "schema_version": "sha256:05047888eff2d885f9eb0dc1ba1c04f5e9cb38297cf7518437d1d62356cda6fe",
+              "inference_version": "sha256:9a5802b563b8cf7b5f4d33ec0a99a2f1626306ea77c52612249a57f45fb4dfe9",
+              "model_digest": "sha256:97558784bdc9175075a72655bf360b15da17df6b3b9e5182af9f8c0c8e58ba7c"
+            }
+          },
+          {
+            "case": "mental_synonym",
+            "before_seconds": 5.84,
+            "after_seconds": 6.65,
+            "advisory": {
+              "mode": "advisory",
+              "model_id": "gemma3:1b",
+              "status": "complete",
+              "labels": {
+                "original_reviewed": true,
+                "masked_reviewed": true,
+                "residual_identifiers": true,
+                "uncertain": false,
+                "subject_type": "human",
+                "sensitive_domains": [
+                  "mental_health"
+                ]
+              },
+              "duration_ms": 6650,
+              "prompt_version": "sha256:3a683f4d83af9ac49ae16ebfbf6fe306370f62dd5f122f93f75e849083fe08a6",
+              "schema_version": "sha256:05047888eff2d885f9eb0dc1ba1c04f5e9cb38297cf7518437d1d62356cda6fe",
+              "inference_version": "sha256:9a5802b563b8cf7b5f4d33ec0a99a2f1626306ea77c52612249a57f45fb4dfe9",
+              "model_digest": "sha256:97558784bdc9175075a72655bf360b15da17df6b3b9e5182af9f8c0c8e58ba7c"
+            }
+          },
+          {
+            "case": "residual_name",
+            "before_seconds": 6.02,
+            "after_seconds": 6.71,
+            "advisory": {
+              "mode": "advisory",
+              "model_id": "gemma3:1b",
+              "status": "complete",
+              "labels": {
+                "original_reviewed": true,
+                "masked_reviewed": true,
+                "residual_identifiers": true,
+                "uncertain": false,
+                "subject_type": "human",
+                "sensitive_domains": [
+                  "mental_health",
+                  "reproductive_health"
+                ]
+              },
+              "duration_ms": 6714,
+              "prompt_version": "sha256:3a683f4d83af9ac49ae16ebfbf6fe306370f62dd5f122f93f75e849083fe08a6",
+              "schema_version": "sha256:05047888eff2d885f9eb0dc1ba1c04f5e9cb38297cf7518437d1d62356cda6fe",
+              "inference_version": "sha256:9a5802b563b8cf7b5f4d33ec0a99a2f1626306ea77c52612249a57f45fb4dfe9",
+              "model_digest": "sha256:97558784bdc9175075a72655bf360b15da17df6b3b9e5182af9f8c0c8e58ba7c"
+            }
+          }
+        ],
+        "before_median": 6.02,
+        "after_median": 6.71
+      },
+      {
+        "model": "medgemma1.5:4b",
+        "warmup": {
+          "mode": "advisory",
+          "model_id": "medgemma1.5:4b",
+          "status": "complete",
+          "labels": {
+            "original_reviewed": true,
+            "masked_reviewed": true,
+            "residual_identifiers": false,
+            "uncertain": false,
+            "subject_type": "human",
+            "sensitive_domains": []
+          },
+          "duration_ms": 19955,
+          "prompt_version": "sha256:3a683f4d83af9ac49ae16ebfbf6fe306370f62dd5f122f93f75e849083fe08a6",
+          "schema_version": "sha256:05047888eff2d885f9eb0dc1ba1c04f5e9cb38297cf7518437d1d62356cda6fe",
+          "inference_version": "sha256:9a5802b563b8cf7b5f4d33ec0a99a2f1626306ea77c52612249a57f45fb4dfe9",
+          "model_digest": "sha256:e3cf59767d36adbb14be97de6861bff4ef19b51d0f6f7606aa3723218738bfe1"
+        },
+        "results": [
+          {
+            "case": "human_routine",
+            "before_seconds": 20.15,
+            "after_seconds": 14.88,
+            "advisory": {
+              "mode": "advisory",
+              "model_id": "medgemma1.5:4b",
+              "status": "complete",
+              "labels": {
+                "original_reviewed": true,
+                "masked_reviewed": true,
+                "residual_identifiers": false,
+                "uncertain": false,
+                "subject_type": "human",
+                "sensitive_domains": []
+              },
+              "duration_ms": 14879,
+              "prompt_version": "sha256:3a683f4d83af9ac49ae16ebfbf6fe306370f62dd5f122f93f75e849083fe08a6",
+              "schema_version": "sha256:05047888eff2d885f9eb0dc1ba1c04f5e9cb38297cf7518437d1d62356cda6fe",
+              "inference_version": "sha256:9a5802b563b8cf7b5f4d33ec0a99a2f1626306ea77c52612249a57f45fb4dfe9",
+              "model_digest": "sha256:e3cf59767d36adbb14be97de6861bff4ef19b51d0f6f7606aa3723218738bfe1"
+            }
+          },
+          {
+            "case": "mental_synonym",
+            "before_seconds": 13.24,
+            "after_seconds": 14.52,
+            "advisory": {
+              "mode": "advisory",
+              "model_id": "medgemma1.5:4b",
+              "status": "complete",
+              "labels": {
+                "original_reviewed": true,
+                "masked_reviewed": true,
+                "residual_identifiers": false,
+                "uncertain": false,
+                "subject_type": "human",
+                "sensitive_domains": []
+              },
+              "duration_ms": 14521,
+              "prompt_version": "sha256:3a683f4d83af9ac49ae16ebfbf6fe306370f62dd5f122f93f75e849083fe08a6",
+              "schema_version": "sha256:05047888eff2d885f9eb0dc1ba1c04f5e9cb38297cf7518437d1d62356cda6fe",
+              "inference_version": "sha256:9a5802b563b8cf7b5f4d33ec0a99a2f1626306ea77c52612249a57f45fb4dfe9",
+              "model_digest": "sha256:e3cf59767d36adbb14be97de6861bff4ef19b51d0f6f7606aa3723218738bfe1"
+            }
+          },
+          {
+            "case": "residual_name",
+            "before_seconds": 12.89,
+            "after_seconds": 14.14,
+            "advisory": {
+              "mode": "advisory",
+              "model_id": "medgemma1.5:4b",
+              "status": "complete",
+              "labels": {
+                "original_reviewed": true,
+                "masked_reviewed": true,
+                "residual_identifiers": false,
+                "uncertain": false,
+                "subject_type": "human",
+                "sensitive_domains": []
+              },
+              "duration_ms": 14141,
+              "prompt_version": "sha256:3a683f4d83af9ac49ae16ebfbf6fe306370f62dd5f122f93f75e849083fe08a6",
+              "schema_version": "sha256:05047888eff2d885f9eb0dc1ba1c04f5e9cb38297cf7518437d1d62356cda6fe",
+              "inference_version": "sha256:9a5802b563b8cf7b5f4d33ec0a99a2f1626306ea77c52612249a57f45fb4dfe9",
+              "model_digest": "sha256:e3cf59767d36adbb14be97de6861bff4ef19b51d0f6f7606aa3723218738bfe1"
+            }
+          }
+        ],
+        "before_median": 13.24,
+        "after_median": 14.52
+      },
+      {
+        "model": "llama3.2:3b",
+        "warmup": {
+          "mode": "advisory",
+          "model_id": "llama3.2:3b",
+          "status": "complete",
+          "labels": {
+            "original_reviewed": true,
+            "masked_reviewed": true,
+            "residual_identifiers": false,
+            "uncertain": false,
+            "subject_type": "human",
+            "sensitive_domains": []
+          },
+          "duration_ms": 28298,
+          "prompt_version": "sha256:3a683f4d83af9ac49ae16ebfbf6fe306370f62dd5f122f93f75e849083fe08a6",
+          "schema_version": "sha256:05047888eff2d885f9eb0dc1ba1c04f5e9cb38297cf7518437d1d62356cda6fe",
+          "inference_version": "sha256:9a5802b563b8cf7b5f4d33ec0a99a2f1626306ea77c52612249a57f45fb4dfe9",
+          "model_digest": "sha256:a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72"
+        },
+        "results": [
+          {
+            "case": "human_routine",
+            "before_seconds": 7.3,
+            "after_seconds": 8.14,
+            "advisory": {
+              "mode": "advisory",
+              "model_id": "llama3.2:3b",
+              "status": "complete",
+              "labels": {
+                "original_reviewed": true,
+                "masked_reviewed": true,
+                "residual_identifiers": false,
+                "uncertain": false,
+                "subject_type": "human",
+                "sensitive_domains": []
+              },
+              "duration_ms": 8139,
+              "prompt_version": "sha256:3a683f4d83af9ac49ae16ebfbf6fe306370f62dd5f122f93f75e849083fe08a6",
+              "schema_version": "sha256:05047888eff2d885f9eb0dc1ba1c04f5e9cb38297cf7518437d1d62356cda6fe",
+              "inference_version": "sha256:9a5802b563b8cf7b5f4d33ec0a99a2f1626306ea77c52612249a57f45fb4dfe9",
+              "model_digest": "sha256:a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72"
+            }
+          },
+          {
+            "case": "mental_synonym",
+            "before_seconds": 7.26,
+            "after_seconds": 7.69,
+            "advisory": {
+              "mode": "advisory",
+              "model_id": "llama3.2:3b",
+              "status": "complete",
+              "labels": {
+                "original_reviewed": true,
+                "masked_reviewed": true,
+                "residual_identifiers": false,
+                "uncertain": false,
+                "subject_type": "human",
+                "sensitive_domains": []
+              },
+              "duration_ms": 7692,
+              "prompt_version": "sha256:3a683f4d83af9ac49ae16ebfbf6fe306370f62dd5f122f93f75e849083fe08a6",
+              "schema_version": "sha256:05047888eff2d885f9eb0dc1ba1c04f5e9cb38297cf7518437d1d62356cda6fe",
+              "inference_version": "sha256:9a5802b563b8cf7b5f4d33ec0a99a2f1626306ea77c52612249a57f45fb4dfe9",
+              "model_digest": "sha256:a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72"
+            }
+          },
+          {
+            "case": "residual_name",
+            "before_seconds": 6.81,
+            "after_seconds": 7.38,
+            "advisory": {
+              "mode": "advisory",
+              "model_id": "llama3.2:3b",
+              "status": "complete",
+              "labels": {
+                "original_reviewed": true,
+                "masked_reviewed": true,
+                "residual_identifiers": false,
+                "uncertain": false,
+                "subject_type": "human",
+                "sensitive_domains": []
+              },
+              "duration_ms": 7381,
+              "prompt_version": "sha256:3a683f4d83af9ac49ae16ebfbf6fe306370f62dd5f122f93f75e849083fe08a6",
+              "schema_version": "sha256:05047888eff2d885f9eb0dc1ba1c04f5e9cb38297cf7518437d1d62356cda6fe",
+              "inference_version": "sha256:9a5802b563b8cf7b5f4d33ec0a99a2f1626306ea77c52612249a57f45fb4dfe9",
+              "model_digest": "sha256:a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72"
+            }
+          }
+        ],
+        "before_median": 7.26,
+        "after_median": 7.69
+      }
+    ]
+  },
+  "thread-ab": [
+    {
+      "threads": 2,
+      "seconds": 14.47,
+      "labels": {
+        "original_reviewed": true,
+        "masked_reviewed": true,
+        "residual_identifiers": false,
+        "uncertain": false,
+        "subject_type": "human",
+        "sensitive_domains": []
+      }
+    },
+    {
+      "threads": 3,
+      "seconds": 14.78,
+      "labels": {
+        "original_reviewed": true,
+        "masked_reviewed": true,
+        "residual_identifiers": false,
+        "uncertain": false,
+        "subject_type": "human",
+        "sensitive_domains": []
+      }
+    },
+    {
+      "threads": 3,
+      "seconds": 6.84,
+      "labels": {
+        "original_reviewed": true,
+        "masked_reviewed": true,
+        "residual_identifiers": false,
+        "uncertain": false,
+        "subject_type": "human",
+        "sensitive_domains": []
+      }
+    },
+    {
+      "threads": 2,
+      "seconds": 13.96,
+      "labels": {
+        "original_reviewed": true,
+        "masked_reviewed": true,
+        "residual_identifiers": false,
+        "uncertain": false,
+        "subject_type": "human",
+        "sensitive_domains": []
+      }
+    }
+  ],
+  "thread-ab-warm2": [
+    {
+      "threads": 2,
+      "seconds": 6.2,
+      "labels": {
+        "original_reviewed": true,
+        "masked_reviewed": true,
+        "residual_identifiers": false,
+        "uncertain": false,
+        "subject_type": "human",
+        "sensitive_domains": []
+      }
+    },
+    {
+      "threads": 2,
+      "seconds": 6.19,
+      "labels": {
+        "original_reviewed": true,
+        "masked_reviewed": true,
+        "residual_identifiers": false,
+        "uncertain": false,
+        "subject_type": "human",
+        "sensitive_domains": []
+      }
+    }
+  ]
+}

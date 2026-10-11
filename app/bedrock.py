@@ -126,7 +126,7 @@ def generate(masked_text, settings):
     return run_worker(payload, _worker)
 
 
-def run_worker(payload, worker):
+def run_worker(payload, worker, *, deadline_seconds=DEADLINE_SECONDS):
     # Socket read timeouts alone do not bound total time (e.g. trickled data).
     # Terminating this isolated SDK process bounds credential lookup and inference.
     context = multiprocessing.get_context("spawn")
@@ -135,7 +135,7 @@ def run_worker(payload, worker):
     try:
         process.start()
         writer.close()
-        if not reader.poll(DEADLINE_SECONDS):
+        if not reader.poll(deadline_seconds):
             raise GenerationError("MODEL_TIMEOUT", 504)
         try:
             return reader.recv()
