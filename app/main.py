@@ -17,10 +17,11 @@ from app.phi_detector import (
 
 from app.hcs_classifier import classify_hcs
 
-from app.policy_engine import evaluate_policy
+from app.policy_engine import decide
+from app.openai_provider import OpenAISettings
 from app.masking import mask_phi_with_mapping, restore_phi
 from app.audit import create_audit_store, PostgresAuditStore, AuditUnavailable
-from app.bedrock import GenerationError
+from app.bedrock import GenerationError, BedrockSettings
 from app.generation import settings_from_environment, generate, validate_payload
 from app.audit_route import AuditedRoute, record_decision
 from app.auth import api_key_header
@@ -78,26 +79,25 @@ def analyze_request(
         phi_entities
     )
 
-    # 3. HCS classification
+    decision = decide(request.text, phi_entities, 'analyze', 'local')
+    # Legacy display labels are separate from the configured routing decision.
     hcs = classify_hcs(
         request.text,
-        phi_entities
+        phi_entities, decision.sensitivity
     )
 
     # 4. Policy decision
-    action = evaluate_policy(
-        hcs["confidentiality"],
-        hcs["sensitivity"]
-    )
+    action = decision.action
 
-    record_decision(http_request, phi_entities, action)
+    record_decision(http_request, phi_entities, action, decision)
 
     # Advisory-only, local classification: never feed this into policy or masking.
-    advisory = review_privacy(request.text, request.local_model)
+    advisory = review_privacy(request.text, masked_text, request.local_model)
     if http_request is not None:
-        http_request.state.model_metadata = {'privacy_advisory': advisory.model_dump()}
+        http_request.state.privacy_advisory = advisory.model_dump()
 
     return GatewayResponse(
+        policy=decision,
         original_text=request.text,
         privacy_advisory=advisory,
         masked_text=masked_text,
@@ -114,13 +114,14 @@ def simulate_request(request: SimulationRequest, http_request: Request = None):
     No cloud service is called.
     """
     entities = detect_phi(request.text)
-    hcs = classify_hcs(request.text, entities)
-    action = evaluate_policy(hcs["confidentiality"], hcs["sensitivity"])
-    record_decision(http_request, entities, action)
+    decision = decide(request.text, entities, 'simulate', 'local')
+    action = decision.action
+    record_decision(http_request, entities, action, decision)
     masked_text, mapping = mask_phi_with_mapping(request.text, entities)
     try:
         if action == "BLOCK":
             return SimulationResponse(
+                policy=decision,
                 masked_text=masked_text, policy_action=action,
                 simulated_response=None, restored_text=None, unresolved_tokens=[],
             )
@@ -132,6 +133,7 @@ def simulate_request(request: SimulationRequest, http_request: Request = None):
         if http_request is not None:
             http_request.state.audit_unresolved_count = len(unresolved)
         return SimulationResponse(
+            policy=decision,
             masked_text=masked_text, policy_action=action,
             simulated_response=response_text, restored_text=restored_text,
             unresolved_tokens=unresolved,
@@ -147,15 +149,19 @@ def generate_request(request: GenerationRequest, http_request: Request):
     if not isinstance(store, PostgresAuditStore):
         raise GenerationError("GENERATION_REQUIRES_POSTGRES")
     entities = detect_phi(request.text)
-    hcs = classify_hcs(request.text, entities)
-    action = evaluate_policy(hcs["confidentiality"], hcs["sensitivity"])
-    record_decision(http_request, entities, action)
+    destination = 'openai' if isinstance(settings, OpenAISettings) else 'bedrock' if isinstance(settings, BedrockSettings) else None
+    decision = decide(request.text, entities, 'generate', destination)
+    action = decision.action
+    record_decision(http_request, entities, action, decision)
     masked_text, mapping = mask_phi_with_mapping(request.text, entities)
     try:
         if action == "BLOCK":
-            return GenerationResponse(masked_text=masked_text, policy_action=action)
+            return GenerationResponse(masked_text=masked_text, policy_action=action, policy=decision)
         # Validate before reserving budget or creating a provider client.
         validate_payload(masked_text, settings)
+        advisory = review_privacy(request.text, masked_text)
+        http_request.state.privacy_advisory = advisory.model_dump()
+        # Advisory only: findings and review availability never change routing.
         try:
             reservation = store.reserve_generation(
                 http_request.state.audit_tester_id, request.operation_id,
@@ -179,6 +185,8 @@ def generate_request(request: GenerationRequest, http_request: Request):
         if unresolved:
             raise GenerationError("MODEL_UNKNOWN_PLACEHOLDERS", 502)
         return GenerationResponse(
+            privacy_advisory=advisory,
+            policy=decision,
             masked_text=masked_text, policy_action=action,
             model_response=result["text"], restored_text=restored,
             model_id=settings.model_id, input_tokens=result["metadata"]["input_tokens"],

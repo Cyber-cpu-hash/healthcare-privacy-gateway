@@ -14,12 +14,15 @@ from app.audit import AuditEvent, AuditUnavailable, execution_source
 from app.auth import verify_api_key
 from app.bedrock import GenerationError
 from app.masking import RestorationLimitExceeded
+from app.policy_engine import PolicyUnavailable
 
 
-def record_decision(request: Request | None, entities: list, action: str):
+def record_decision(request: Request | None, entities: list, action: str, decision=None):
     if request is not None:
         request.state.audit_counts = dict(Counter(e["entity_type"] for e in entities))
         request.state.audit_action = action
+        if decision is not None:
+            request.state.audit_policy = decision.model_dump()
 
 
 def request_source(request):
@@ -61,6 +64,11 @@ class AuditedRoute(APIRoute):
             error_code = None
             try:
                 response = await handler(request)
+            except PolicyUnavailable:
+                error_code = "POLICY_UNAVAILABLE"
+                request.state.security_failure = "policy_unavailable"
+                request.state.audit_action = "BLOCK"
+                response = JSONResponse({"detail": "Privacy policy unavailable", "code": error_code}, status_code=503)
             except GenerationError as exc:
                 error_code = "REQUEST_ERROR"
                 request.state.security_failure = exc.code.lower()
@@ -95,7 +103,9 @@ class AuditedRoute(APIRoute):
                     duration_ms=max(0, round((perf_counter() - started) * 1000)),
                     error_code=error_code,
                     tester_id=tester_id,
-                    model_metadata=getattr(request.state, "model_metadata", {}),
+                    model_metadata={**getattr(request.state, "model_metadata", {}),
+                                    **({'privacy_advisory': request.state.privacy_advisory} if hasattr(request.state, 'privacy_advisory') else {}),
+                                    **({'policy': request.state.audit_policy} if hasattr(request.state, 'audit_policy') else {})},
                     request_source=source,
                 ))
             except AuditUnavailable:

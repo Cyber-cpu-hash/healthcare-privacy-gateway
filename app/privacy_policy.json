@@ -1,0 +1,50 @@
+{
+  "version": "demo-2026-10-10.1",
+  "approved_contexts": [
+    "analyze:local",
+    "simulate:local",
+    "generate:openai",
+    "generate:bedrock"
+  ],
+  "rules": [
+    {
+      "id": "BLOCK_MENTAL_HEALTH",
+      "description": "Conservative demo: block mentions of mental health",
+      "action": "BLOCK",
+      "match": "pattern",
+      "value": "\\b(?:depression|depressive disorders?|anxiety|psychiatric|psychiatry|suicid\\w*|bipolar|psychotherapy|psychotherapists?|mental health|schizophren\\w*|post traumatic stress|ptsd)\\b",
+      "category": "MENTAL_HEALTH"
+    },
+    {
+      "id": "BLOCK_SUBSTANCE_USE",
+      "description": "Conservative demo: block mentions of substance use",
+      "action": "BLOCK",
+      "match": "pattern",
+      "value": "\\b(?:opioids?|cocaine|alcohol (?:abuse|use disorder)|substance (?:abuse|use disorder)|drug (?:abuse|use disorder)|addiction|methadone|buprenorphine)\\b",
+      "category": "SUBSTANCE_USE"
+    },
+    {
+      "id": "BLOCK_REPRODUCTIVE_HEALTH",
+      "description": "Conservative demo: block mentions of reproductive health",
+      "action": "BLOCK",
+      "match": "pattern",
+      "value": "\\b(?:reproductive|contracept\\w*|abortion\\w*|pregnan\\w*|prenatal|fertility|infertility)\\b",
+      "category": "REPRODUCTIVE_HEALTH"
+    },
+    {
+      "id": "BLOCK_HIV",
+      "description": "Conservative demo: block mentions of hiv",
+      "action": "BLOCK",
+      "match": "pattern",
+      "value": "\\b(?:hiv|aids|human immunodeficiency virus)\\b",
+      "category": "HIV"
+    },
+    {
+      "id": "BLOCK_SSN",
+      "description": "Block detected Social Security numbers",
+      "action": "BLOCK",
+      "match": "entity_type",
+      "value": "US_SSN"
+    }
+  ]
+}

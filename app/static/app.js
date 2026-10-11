@@ -1,6 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const form = $('request-form');
+class UserFacingError extends Error {}
 let busy = false;
 let activeRequest = null;
 let generationAttempt = null;
@@ -16,7 +17,7 @@ const examples = {
   mixed: {text: 'Human donor Jane Example supplied cells implanted into mouse M-842.', expected: 'Mixed human/animal; no tested sensitive topics.'},
   uncertain: {text: 'Subject M-842 received the study intervention. No species information is available.', expected: 'Uncertain subject type; an identifier alone does not establish species.'},
   mental: {text: 'The patient is being treated for major depressive disorder with sertraline.', expected: 'Human; mental health. Tests recognition beyond the keyword depression.'},
-  negation: {text: 'The patient denies depression and anxiety during mental health screening.', expected: 'Human; mental health. The advisory prompt includes screening and negated mentions as topics, not confirmed diagnoses.'},
+  negation: {text: 'The patient denies depression and anxiety during mental health screening.', expected: 'Human; no topic should be forced from a denial or routine screening alone. The independent conservative routing rules may still block this note.'},
   substance: {text: 'The patient attends treatment for opioid use disorder and receives buprenorphine.', expected: 'Human; substance use.'},
   reproductive: {text: 'The patient requested contraceptive counseling and pregnancy testing.', expected: 'Human; reproductive health.'},
   mixed_sensitive: {text: 'A human donor receiving treatment for depression supplied tissue for mouse M-842.', expected: 'Mixed human/animal; mental health about the human donor.'},
@@ -62,8 +63,26 @@ function checkIdle() {
 }, true));
 setInterval(checkIdle, 1000);
 window.addEventListener('focus', checkIdle);
-window.addEventListener('blur', hideKey);
-document.addEventListener('visibilitychange', () => { hideKey(); checkIdle(); });
+function hideWorkspace() {
+  hideKey();
+  $('workspace-content').hidden = true;
+  $('privacy-screen').hidden = false;
+}
+window.addEventListener('blur', hideWorkspace);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) hideWorkspace();
+  checkIdle();
+});
+$('resume-workspace').addEventListener('click', () => {
+  checkIdle();
+  $('privacy-screen').hidden = true;
+  $('workspace-content').hidden = false;
+  $('api-key').focus();
+});
+$('clear-hidden-session').addEventListener('click', () => {
+  endSession();
+  $('resume-workspace').click();
+});
 
 function clearResult() {
   $('empty-state').hidden = false;
@@ -74,6 +93,10 @@ function clearResult() {
   $('error').hidden = true;
   $('error').textContent = '';
   $('result-status').textContent = '';
+  $('decision-topics').textContent = '';
+  $('policy-help').textContent = '';
+  $('policy-metadata').textContent = '';
+  $('policy-details').open = false;
 }
 function counter() {
   const count = length($('note').value);
@@ -83,7 +106,7 @@ function counter() {
 function updateMode() {
   $('local-model-options').hidden = mode() !== 'analyze';
   $('simulation-options').hidden = mode() !== 'simulate';
-  $('mode-help').textContent = {simulate: 'Test masking and local token restoration. No cloud LLM is called.', analyze: 'Inspect masking and compare advisory labels from a local model.', generate: 'Send the masked note to the configured cloud provider for a summary, then restore identifiers locally. Requires server enablement. Synthetic data only.'}[mode()];
+  $('mode-help').textContent = {simulate: 'Test masking and local token restoration. No cloud LLM is called.', analyze: 'Inspect masking and compare advisory labels from a local model.', generate: 'Send the rule-approved masked note for a cloud summary. Local Llama review is advisory only and does not change routing. Synthetic data only.'}[mode()];
   $('submit').textContent = submitLabel();
   clearResult();
 }
@@ -115,10 +138,26 @@ function section(title, value) {
 function render(data, workflow, elapsed, requestId) {
   $('empty-state').hidden = true;
   $('result-content').hidden = false;
-  $('policy').textContent = `POLICY · ${data.policy_action}`;
+  $('policy').textContent = `ACTION · ${data.policy_action}`;
   $('policy').classList.toggle('block', data.policy_action === 'BLOCK');
   $('elapsed').textContent = `${workflowLabel(workflow)} · ${(elapsed / 1000).toFixed(2)} s`;
-  $('policy-help').textContent = data.policy_action === 'BLOCK' ? 'The policy blocks onward processing. Masked text is shown for review; simulation restoration is skipped.' : data.policy_action === 'MASK' ? 'Identifiers were detected and replaced with tokens. Review the result for missed information.' : 'The current policy permits processing. This does not certify the note is free of identifying information.';
+  const ruleIds = data.policy?.matched_rule_ids || [];
+  const topicNames = {MENTAL_HEALTH: 'Mental health', SUBSTANCE_USE: 'Substance use', REPRODUCTIVE_HEALTH: 'Reproductive health', HIV: 'HIV'};
+  const topics = (data.policy?.sensitivity || data.sensitivity || []).map(topic => Object.hasOwn(topicNames, topic) ? topicNames[topic] : topic.replaceAll('_', ' '));
+  $('decision-topics').textContent = `Sensitive topics detected: ${ruleIds.includes('SYSTEM_CONTEXT_DENIED') ? 'Not evaluated — processing context is not approved' : topics.join(', ') || 'None detected by the configured rules'}.`;
+  let reason;
+  if (data.policy_action === 'BLOCK') {
+    reason = ruleIds.includes('SYSTEM_CONTEXT_DENIED') ? 'This workflow or destination is not approved by the configured policy.'
+      : ruleIds.includes('BLOCK_SSN') ? 'A Social Security number matched a blocking rule.'
+      : topics.length ? `A blocking rule matched sensitive content: ${topics.join(', ')}.`
+      : 'A configured blocking rule matched this request.';
+  } else {
+    reason = data.policy_action === 'MASK' ? 'Detected identifiers were replaced with tokens before onward processing.'
+      : 'No blocking rules or identifiers matched, and the processing context is approved.';
+  }
+  $('policy-help').textContent = `Reason: ${reason}`;
+  $('policy-details').open = false;
+  $('policy-metadata').textContent = data.policy ? `Policy version: ${data.policy.version}\nMatched rule IDs: ${ruleIds.join(', ')}\nProcessing context: ${data.policy.context}` : 'Policy metadata was not provided.';
   section('Masked note', data.masked_text);
   if (workflow === 'analyze') {
     const entities = data.phi_detected || [];
@@ -146,25 +185,24 @@ function render(data, workflow, elapsed, requestId) {
       wrapper.append(table); container.append(wrapper);
     }
     $('result-sections').append(container);
-    section('Classification', `Confidentiality: ${data.confidentiality}\nSensitivity: ${(data.sensitivity || []).join(', ') || 'None detected'}`);
-    const advisory = data.privacy_advisory;
-    if (advisory && advisory.status !== 'disabled') {
-      const statuses = {
-        input_too_long: 'Not run: the local review accepts up to 3,000 UTF-8 bytes. Shorten the note to test it; the note was not truncated.',
-        busy: 'Not run: the local reviewer is busy. Existing analysis is shown above.',
-        unavailable: 'No usable local review was returned. Existing analysis is shown above.'
-      };
-      const result = advisory.status === 'complete'
-        ? `Subject: ${advisory.labels.subject_type}\nSuggested topics: ${advisory.labels.sensitive_domains.join(', ') || 'None suggested — this does not mean safe'}\nReview time: ${(advisory.duration_ms / 1000).toFixed(2)} s`
-        : (statuses[advisory.status] || 'No local review available.');
-      const warning = {'medgemma1.5:4b': 'This model missed all sensitive-topic cases in our initial test.', 'llama3.2:3b': 'This model missed sensitive content and followed an embedded malicious instruction in testing.', 'gemma3:1b': 'This model frequently assigned incorrect sensitive-topic labels in testing.'}[advisory.model_id] || 'This model is not validated for privacy decisions.';
-      section(`${localModels[advisory.model_id] || 'Local model'} — advisory only`, `${result}\n\n${warning} Suggestions do not change masking, policy, or cloud forwarding. Only mental health, substance use, and reproductive health topics are evaluated.`);
-    }
   } else if (data.policy_action !== 'BLOCK') {
     section(workflow === 'generate' ? 'Model response — review for accuracy' : 'Simulated response', (workflow === 'generate' ? data.model_response : data.simulated_response) ?? '');
     section('Restored response', data.restored_text ?? '');
     if (data.unresolved_tokens?.length) section('Unresolved tokens — review required', data.unresolved_tokens.join('\n'));
   }
+    const advisory = data.privacy_advisory;
+    if (advisory && advisory.status !== 'disabled') {
+      const statuses = {
+        input_too_long: 'Not run: the local review accepts up to 3,000 UTF-8 bytes including both versions and formatting. The original and masked text together exceed the review limit; neither was truncated.',
+        busy: 'Not run: the local reviewer is busy. Existing analysis is shown above.',
+        unavailable: 'No usable local review was returned. Existing analysis is shown above.'
+      };
+      const result = advisory.status === 'complete'
+        ? `Subject: ${advisory.labels.subject_type}\nSuggested topics: ${advisory.labels.sensitive_domains.join(', ') || 'None suggested — this does not mean safe'}\nPossible remaining identifiers: ${advisory.labels.residual_identifiers ? 'Yes' : 'No'}\nUncertain: ${advisory.labels.uncertain ? 'Yes' : 'No'}\nReview time: ${(advisory.duration_ms / 1000).toFixed(2)} s`
+        : (statuses[advisory.status] || 'No local review available.');
+      const warning = {'medgemma1.5:4b': 'This model missed all sensitive-topic cases in our initial test.', 'llama3.2:3b': 'This model missed sensitive content and followed an embedded malicious instruction in testing.', 'gemma3:1b': 'This model frequently assigned incorrect sensitive-topic labels in testing.'}[advisory.model_id] || 'This model is not validated for privacy decisions.';
+      section(`${localModels[advisory.model_id] || 'Local model'} — advisory only`, `${result}\n\n${warning} Suggestions do not change masking, policy, or cloud forwarding. Mental health, substance use, reproductive health, HIV, and possible remaining identifiers are evaluated.`);
+    }
   $('raw-json').textContent = JSON.stringify(data, null, 2);
   $('request-id').textContent = requestId || 'Not provided';
   $('result-status').textContent = `${workflowLabel(workflow)} complete. Policy: ${data.policy_action}.`;
@@ -206,7 +244,7 @@ form.addEventListener('submit', async event => {
   const controller = new AbortController();
   const requestVersion = sessionVersion;
   activeRequest = controller;
-  const timeout = setTimeout(() => controller.abort(), 45000);
+  const timeout = setTimeout(() => controller.abort(), 75000);
   const started = performance.now();
   try {
     const response = await fetch(`/${workflow}`, {method: 'POST', headers: {'Content-Type': 'application/json', 'X-API-Key': key, 'X-Gateway-Client': 'ui'}, body: encoded, signal: controller.signal, cache: 'no-store', credentials: 'omit', redirect: 'error'});
@@ -232,8 +270,8 @@ form.addEventListener('submit', async event => {
       }
       if (retry > 0 && Number.isFinite(retry)) message += ` Wait ${Math.ceil(retry)} seconds before retrying.`;
       const requestId = response.headers.get('X-Request-ID');
-      if (requestId) message += ` Request ID: ${requestId}`;
-      throw new Error(message);
+      if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestId || '')) message += ` Request ID: ${requestId}`;
+      throw new UserFacingError(message);
     }
     const data = await response.json();
     checkIdle();
@@ -241,7 +279,8 @@ form.addEventListener('submit', async event => {
     render(data, workflow, performance.now() - started, response.headers.get('X-Request-ID'));
   } catch (error) {
     if (requestVersion !== sessionVersion) return;
-    showError(error.name === 'AbortError' ? 'The browser stopped waiting after 45 seconds. The server may still be processing; wait before retrying.' : error instanceof TypeError ? 'Could not reach the gateway. Check your connection and try again.' : error.message);
+    clearResult();
+    showError(error?.name === 'AbortError' ? 'The browser stopped waiting after 75 seconds. The server may still be processing; wait before retrying.' : error instanceof UserFacingError ? error.message : 'The gateway response could not be processed. Keep your request unchanged and try again later.');
   } finally {
     clearTimeout(timeout);
     if (requestVersion === sessionVersion) { activeRequest = null; setBusy(false); }

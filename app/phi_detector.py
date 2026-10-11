@@ -1,3 +1,6 @@
+import unicodedata
+
+import regex
 from presidio_analyzer import (
     AnalyzerEngine,
     Pattern,
@@ -24,6 +27,16 @@ mrn_recognizer = PatternRecognizer(
 analyzer.registry.add_recognizer(mrn_recognizer)
 
 
+def normalized_detection_view(text: str):
+    """Map compatibility-normalized characters back to whole source graphemes."""
+    pieces, spans = [], []
+    for match in regex.finditer(r"\X", text):
+        piece = unicodedata.normalize("NFKC", match.group())
+        pieces.append(piece)
+        spans.extend([match.span()] * len(piece))
+    return "".join(pieces), spans
+
+
 def detect_phi(text: str):
 
     results = analyzer.analyze(
@@ -44,6 +57,17 @@ def detect_phi(text: str):
             "end": result.end,
             "score": result.score
         })
+
+    normalized, spans = normalized_detection_view(text)
+    if normalized != text:
+        # Retain original detections too: normalization must never remove coverage.
+        for result in analyzer.analyze(text=normalized, language="en"):
+            start = spans[result.start][0]
+            end = spans[result.end - 1][1]
+            entities.append({
+                "entity_type": result.entity_type, "start": start, "end": end,
+                "value": text[start:end], "score": result.score,
+            })
 
     # Resolve with full precision before rounding scores for the response.
     return [

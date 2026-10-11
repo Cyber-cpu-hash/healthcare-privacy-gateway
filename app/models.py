@@ -5,6 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from typing import List, Literal
 from uuid import UUID
 from app.privacy_advisor import PrivacyAdvisory, LocalModel
+from app.policy_engine import PolicyDecision
 
 
 class ClinicalRequest(BaseModel):
@@ -39,6 +40,8 @@ class GenerationRequest(ClinicalRequest):
 
 
 class GenerationResponse(BaseModel):
+    privacy_advisory: PrivacyAdvisory | None = None
+    policy: PolicyDecision
     masked_text: str
     policy_action: str
     model_response: str | None = None
@@ -59,6 +62,7 @@ class SimulationRequest(ClinicalRequest):
 
 
 class SimulationResponse(BaseModel):
+    policy: PolicyDecision
     masked_text: str
     policy_action: str
     simulated_response: str | None
@@ -77,6 +81,7 @@ class PHIEntity(BaseModel):
 
 
 class GatewayResponse(BaseModel):
+    policy: PolicyDecision
 
     privacy_advisory: PrivacyAdvisory | None = None
 

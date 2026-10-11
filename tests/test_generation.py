@@ -169,6 +169,38 @@ class GenerationRouteTests(unittest.TestCase):
             "metadata": {"model_id": MODELS["nova-2-lite"], "input_tokens": 100, "output_tokens": 15}})
         self.generate = self.provider.start()
         self.addCleanup(self.provider.stop)
+        from app.privacy_advisor import PrivacyAdvisory, Labels
+        reviewer = patch('app.main.review_privacy', return_value=PrivacyAdvisory(status='complete', labels=Labels(
+            subject_type='human', original_reviewed=True, masked_reviewed=True, sensitive_domains=[], residual_identifiers=False, uncertain=False)))
+        self.reviewer = reviewer.start()
+        self.addCleanup(reviewer.stop)
+
+    def test_local_advisory_never_changes_routing(self):
+        from app.privacy_advisor import PrivacyAdvisory, Labels
+        clean = dict(subject_type='human', original_reviewed=True, masked_reviewed=True, sensitive_domains=[], residual_identifiers=False, uncertain=False)
+        for status in ['busy', 'unavailable', 'input_too_long']:
+            self.store.operations.clear()
+            self.reviewer.return_value = PrivacyAdvisory(status=status)
+            response = self.post()
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json()['policy_action'], 'MASK')
+            self.assertEqual(response.json()['privacy_advisory']['mode'], 'advisory')
+        for change in [{'uncertain': True}, {'residual_identifiers': True}, {'sensitive_domains': ['mental_health']}]:
+            self.store.operations.clear()
+            self.reviewer.return_value = PrivacyAdvisory(status='complete', labels=Labels(**{**clean, **change}))
+            response = self.post()
+            self.assertEqual(response.json()['policy_action'], 'MASK')
+            self.assertEqual(self.store.events[-1].model_metadata['privacy_advisory'], response.json()['privacy_advisory'])
+        self.assertEqual(self.generate.call_count, 6)
+        self.store.operations.clear()
+        self.generate.return_value['text'] = 'Routine follow-up.'
+        response = self.post(text='Routine follow-up.')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['policy_action'], 'ALLOW')
+        self.reviewer.reset_mock()
+        self.assertEqual(self.post(text='depression').json()['policy_action'], 'BLOCK')
+        self.reviewer.assert_not_called()
+        self.assertEqual(self.generate.call_count, 7)
 
     def post(self, **fields):
         return self.client.post("/generate", json={"text": "Alice attended follow-up.", "operation_id": str(uuid4()), **fields})
@@ -188,6 +220,11 @@ class GenerationRouteTests(unittest.TestCase):
 
     def test_block_disabled_invalid_and_unauthenticated_never_call_provider(self):
         self.assertEqual(self.post(text="Alice has depression").json()["policy_action"], "BLOCK")
+        for text in ["The patient has depression", "Major depressive disorder",
+                     "Contraceptive counseling", "Opioid use disorder"]:
+            response = self.post(text=text)
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json()["policy_action"], "BLOCK")
         with patch.dict(os.environ, {"BEDROCK_ENABLED": "false"}):
             self.assertEqual(self.post().json()["code"], "GENERATION_DISABLED")
         for fields in [{"text": "dep\u200bression"}, {"model_id": "arbitrary"}, {"operation_id": "bad"}]:
@@ -195,6 +232,27 @@ class GenerationRouteTests(unittest.TestCase):
         self.assertEqual(self.client.post("/generate", json={}, headers={"X-API-Key": "wrong"}).status_code, 401)
         self.generate.assert_not_called()
         self.assertFalse(self.store.operations)
+
+    def test_policy_failure_never_calls_provider_and_is_audited(self):
+        from app.policy_engine import PolicyUnavailable
+        with patch('app.policy_engine.load_policy', side_effect=PolicyUnavailable()):
+            response = self.post()
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json()['code'], 'POLICY_UNAVAILABLE')
+        self.generate.assert_not_called()
+        self.assertFalse(self.store.operations)
+        self.assertEqual(self.store.events[-1].error_code, 'POLICY_UNAVAILABLE')
+        self.assertEqual(self.store.events[-1].policy_action, 'BLOCK')
+
+    def test_policy_metadata_survives_provider_metadata(self):
+        response = self.post()
+        self.assertEqual(response.status_code, 200)
+        metadata = self.store.events[-1].model_metadata
+        self.assertEqual(metadata['policy'], response.json()['policy'])
+        self.assertEqual(metadata['policy']['action'], 'MASK')
+        self.assertIn('SYSTEM_MASK_IDENTIFIERS', metadata['policy']['matched_rule_ids'])
+        self.assertIn('model_id', metadata)
+        self.assertNotIn('Alice', json.dumps(metadata))
 
     def test_reservation_prevents_retries_even_after_final_audit_failure(self):
         operation = str(uuid4())

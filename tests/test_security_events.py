@@ -70,12 +70,14 @@ class SecurityEventTests(unittest.TestCase):
             self.logged_request("audit_unavailable")
 
     def test_policy_block_logged_without_sensitivity_details(self):
-        with patch("app.main.detect_phi", return_value=[]), patch("app.main.evaluate_policy", return_value="BLOCK"):
+        from app.policy_engine import decide
+        decision = decide('depression', [], 'simulate', 'local')
+        with patch("app.main.detect_phi", return_value=[]), patch("app.main.decide", return_value=decision):
             response, event = self.logged_request("policy_blocked", path="/simulate")
         self.assertEqual(response.status_code, 200)
         self.assertNotIn("sensitivity", event)
 
     def test_success_is_not_a_security_event(self):
-        with patch("app.main.detect_phi", return_value=[]), patch("app.main.evaluate_policy", return_value="ALLOW"), self.assertNoLogs("gateway.security"):
+        with patch("app.main.detect_phi", return_value=[]), self.assertNoLogs("gateway.security"):
             response = self.client.post('/analyze', json={'text': 'routine'}, headers={'X-API-Key': self.key})
         self.assertEqual(response.status_code, 200)

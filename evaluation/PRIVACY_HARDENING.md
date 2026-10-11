@@ -1,0 +1,9 @@
+# Privacy hardening for the research demo
+
+- PHI detection analyzes both the original text and an NFKC compatibility-normalized view when different. Normalized spans map back to entire original grapheme clusters; overlapping detections retain full coverage. Masking and restoration continue to use the original text. Fullwidth identifiers and ligatures are covered; this is not a general defense against every Unicode confusable or missed identifier.
+- The deterministic policy blocks detected mental-health, substance-use, reproductive-health and HIV topics even without detected identifiers. It recognizes additional synonyms and uses word boundaries to avoid substring matches such as HIV within archive. The local LLM remains advisory only.
+- These are conservative demo routing rules, not legal classifications or proof of compliance. Negated mentions, screening and animal contexts can block. The rules are not an exhaustive clinical vocabulary; unsupported synonyms can still be missed. There is no user-controlled animal exemption.
+- The UI hides its workspace when focus is lost or the tab becomes hidden. Explicit Resume restores the view; the existing five-minute idle cleanup still clears secrets. This is a screen privacy measure, not authentication or encryption. It cannot prevent screenshots already captured by the browser or OS.
+- Unexpected response errors use a fixed message and clear partial results. Only known application errors use curated messages; error request IDs must have UUID format.
+
+Regression checks cover real Presidio detection of compatibility identifiers, source-offset expansion/contraction, exact restoration, sensitive notes without identifiers, provider non-invocation on blocks, word boundaries, screen hiding and error-fragment suppression. Tests use synthetic data.

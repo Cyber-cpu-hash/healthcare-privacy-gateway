@@ -17,7 +17,13 @@
     <a class="nav-link" href="/docs" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">↗</span> API documentation</a>
     <div class="sidebar-bottom"><span class="small-dot"></span> Prototype environment<p>Built for synthetic and<br>de-identified data.</p><span class="version">GATEWAY / 0.2</span></div>
   </aside>
-  <div class="shell">
+  <section id="privacy-screen" class="privacy-screen" hidden aria-labelledby="privacy-title">
+    <h1 id="privacy-title">Workspace hidden</h1>
+    <p>Your notes and results are hidden while you are away. They still clear after 5 minutes of inactivity.</p>
+    <button id="resume-workspace" type="button" class="primary-button">Resume workspace</button>
+    <button id="clear-hidden-session" type="button" class="quiet-button">Clear session</button>
+  </section>
+  <div class="shell" id="workspace-content">
     <header class="topbar"><span>Workspace <span class="slash">/</span> <strong>Clinical research</strong></span><span id="service-status" class="service-status">Checking service…</span></header>
     <main>
       <div class="page-heading"><div><p class="eyebrow">PRIVATE BY DESIGN</p><h1>Research workspace</h1><p class="subtitle">Inspect sensitive data. Test masking. Trace the result.</p></div><span class="demo-badge">DEMO WORKSPACE</span></div>
@@ -33,7 +39,7 @@
             <div class="workflow-block">
             <fieldset class="mode-fieldset"><legend>Choose a workflow</legend><div class="mode-switch"><label><input type="radio" name="mode" value="analyze" checked><span>Analyze PHI</span></label><label><input type="radio" name="mode" value="simulate"><span>Simulate round trip</span></label><label><input type="radio" name="mode" value="generate"><span>Cloud summary</span></label></div></fieldset>
             <p id="mode-help" class="mode-help">Inspect masking and compare advisory labels from a local model.</p>
-            <div id="local-model-options"><label for="local-model">Local privacy model</label><select id="local-model" aria-describedby="local-model-help"><option value="medgemma1.5:4b">MedGemma 1.5 4B</option><option value="llama3.2:3b">Llama 3.2 3B</option><option value="gemma3:1b">Gemma 3 1B</option></select><p id="local-model-help" class="field-hint">Advisory only · Up to 3,000 UTF-8 bytes · One review at a time. Switching models may add loading time. None has passed privacy validation.</p></div>
+            <div id="local-model-options"><label for="local-model">Local privacy model</label><select id="local-model" aria-describedby="local-model-help"><option value="llama3.2:3b" selected>Llama 3.2 3B</option><option value="medgemma1.5:4b">MedGemma 1.5 4B</option><option value="gemma3:1b">Gemma 3 1B</option></select><p id="local-model-help" class="field-hint">Advisory only · Original + masked text: up to 3,000 UTF-8 bytes · One review at a time. Switching models may add loading time. None has passed privacy validation.</p></div>
             </div>
             <div class="note-block">
             <div class="examples-card">
@@ -58,7 +64,7 @@
         <section class="panel results-panel" aria-labelledby="results-title">
           <div class="panel-heading"><div class="title-group"><span class="step-number">03</span><h2 id="results-title">Review the result</h2></div><span class="panel-tag">OUTPUT</span></div>
           <div id="empty-state" class="empty-state"><div class="document-icon" aria-hidden="true">≡<span>✓</span></div><h3>A clearer view of your data</h3><p>Submit a note to see what was detected,<br>how it was masked, and the policy decision.</p><div class="empty-steps"><span>Detect</span><i>→</i><span>Mask</span><i>→</i><span>Review</span></div></div>
-          <div id="result-content" hidden><div class="result-summary"><span id="policy" class="policy-badge"></span><span id="elapsed" class="result-time"></span></div><p id="policy-help" class="result-help"></p><div id="result-sections"></div><details class="raw-result"><summary>Response details</summary><pre id="raw-json"></pre></details><div class="request-reference"><span>REQUEST ID</span><code id="request-id"></code></div></div>
+          <div id="result-content" hidden><section class="result-section privacy-decision" aria-labelledby="privacy-decision-title"><h3 id="privacy-decision-title">Privacy decision</h3><div class="result-summary"><span id="policy" class="policy-badge"></span><span id="elapsed" class="result-time"></span></div><p id="decision-topics" class="result-help"></p><p id="policy-help" class="result-help"></p><p class="result-help decision-disclaimer">Demo policy result only. ALLOW or MASK does not confirm de-identification or permission to share patient data.</p><details id="policy-details" class="raw-result"><summary>Technical details</summary><pre id="policy-metadata"></pre></details></section><div id="result-sections"></div><details class="raw-result"><summary>Response details</summary><pre id="raw-json"></pre></details><div class="request-reference"><span>REQUEST ID</span><code id="request-id"></code></div></div>
           <div id="result-status" class="sr-only" role="status" aria-live="polite"></div>
         </section>
       </div>

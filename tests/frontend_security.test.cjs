@@ -132,3 +132,33 @@ test('clear, reset, input edits and session cleanup discard cached secrets', asy
     assert.equal(s.attempt(), null, id);
   }
 });
+
+test('blur shields notes and results until explicit resume, including idle cleanup', () => {
+  const s = setup();
+  s.element('note').value = 'private note';
+  s.element('raw-json').textContent = 'private results';
+  s.handlers.blur();
+  assert.equal(s.element('workspace-content').hidden, true);
+  assert.equal(s.element('privacy-screen').hidden, false);
+  s.handlers.focus();
+  assert.equal(s.element('workspace-content').hidden, true);
+  s.fire('resume-workspace', 'click');
+  assert.equal(s.element('workspace-content').hidden, false);
+  assert.equal(s.element('note').value, 'private note');
+  s.handlers.blur(); s.advance(300001);
+  s.fire('resume-workspace', 'click');
+  assert.equal(s.element('note').value, '');
+  assert.equal(s.element('raw-json').textContent, '');
+});
+
+test('unexpected response errors never reveal response fragments', async () => {
+  const s = setup();
+  s.element('api-key').value = 'k'.repeat(32);
+  s.element('note').value = 'Synthetic note';
+  const pending = s.fire('request-form', 'submit', {preventDefault(){}});
+  s.finish({ok:true,json:async()=>{throw new SyntaxError('PRIVATE_RESPONSE_FRAGMENT');}});
+  await pending;
+  assert.match(s.element('error').textContent, /could not be processed/);
+  assert.doesNotMatch(s.element('error').textContent, /PRIVATE_RESPONSE_FRAGMENT/);
+  assert.equal(s.element('result-content').hidden, true);
+});
