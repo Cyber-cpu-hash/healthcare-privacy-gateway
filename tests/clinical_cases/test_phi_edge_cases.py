@@ -1,7 +1,6 @@
 """
 Clinical Edge Case Regression Test Suite.
 
-Author: Sophia Sun (Product Owner)
 Scope:
 - Verifies edge-case NER precision (e.g., distinguishing physician credentials
   from geographic state abbreviations).
