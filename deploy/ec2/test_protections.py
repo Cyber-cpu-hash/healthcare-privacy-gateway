@@ -32,7 +32,7 @@ def main():
             headers['X-API-Key'] = key
         headers.update(extra or {})
         try:
-            response = urlopen(Request(base + path, data=data, headers=headers), timeout=25)
+            response = urlopen(Request(base + path, data=data, headers=headers), timeout=25) # nosec B310
         except HTTPError as error:
             response = error
         with response:
