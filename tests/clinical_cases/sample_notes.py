@@ -5,8 +5,9 @@ These notes are synthetic edge cases curated by Sophia Sun (Product Owner)
 to evaluate NER precision, HL7 HCS sensitivity classification, and fail-closed
 regulatory compliance rules without exposing real PHI.
 """
-
+# ============================================================================
 # Test Case 1: ACE-Inhibitor Induced Cough with Provider Credential Ambiguity
+# ============================================================================
 SAMPLE_CLINICAL_NOTE_COUGH = """
 CLINICAL NOTE
 Patient Name: J.M. (example)         DOB: 03/14/1968
@@ -41,7 +42,9 @@ ASSESSMENT & PLAN
 Follow-Up: 4 weeks, sooner if cough worsens or new symptoms.
 """
 
+# ==================================================================================
 # Test Case 2: Outpatient Psychiatric Evaluation & Management (M-04 / CMIA § 56.104)
+# ==================================================================================
 SAMPLE_CLINICAL_NOTE_PSYCHIATRY = """
 Date: 03/02/2026 | Service: Psychiatric Evaluation & Management, 25 min | CPT: 99214 | Provider: Dr. Angela Reyes, MD
 Subjective: Patient is a 34-year-old male presenting for one-month follow-up of Major Depressive Disorder with Anxious Distress (F32.1). He has been on sertraline 100mg daily for six weeks. Reports moderate improvement in mood — "I feel like I can function better" — but ongoing anxiety, particularly in the morning before work. Denies side effects except mild initial nausea (now resolved). Reports adherence to medication. Denies suicidal ideation, intent, or plan. Denies manic or hypomanic symptoms. Denies alcohol or substance use. Sleep has improved from 4 hours to approximately 6 hours per night. Appetite restored to baseline.
@@ -53,7 +56,9 @@ Assessment: Patient is demonstrating a partial response to sertraline 100mg at s
 Plan: Continue sertraline 100mg daily. Discussed augmentation options; patient prefers to add structured therapy before medication adjustment. Referral placed for weekly individual CBT with clinic therapist. Patient to track anxiety triggers in journal. Return in four weeks for reassessment. Patient provided crisis line number and verbalized understanding. Next appointment: 03/30/2026.
 """
 
+# =======================================================================================
 # Test Case 3: Pre-clinical Toxicology & Animal Study (M-15 Non-PHI / Sprague Dawley Rat)
+# =======================================================================================
 SAMPLE_CLINICAL_NOTE_PRECLINICAL_RAT = """
 Study ID: TOX-2026-SD094
 Date: October 14, 2026
