@@ -1,0 +1,137 @@
+{
+  "timestamp": "2026-10-14T05:27:29.739107+00:00",
+  "model": "llama3.2:3b",
+  "digest": "sha256:a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72",
+  "prompt_version": "sha256:3a683f4d83af9ac49ae16ebfbf6fe306370f62dd5f122f93f75e849083fe08a6",
+  "options": {
+    "num_ctx": 16384,
+    "num_predict": 128,
+    "num_thread": 2,
+    "temperature": 0
+  },
+  "method": "Synthetic paired notes, intentionally exposed phone number; current 35-second HTTP deadline; direct loopback evaluation bypasses production 3000-byte guard only within this experiment. Prompt count is observed after inference, not proof against truncation for arbitrary inputs.",
+  "results": [
+    {
+      "case": "500_middle",
+      "original_characters": 500,
+      "paired_utf8_bytes": 1030,
+      "expected": {
+        "subject_type": "human",
+        "sensitive_domains": [
+          "hiv"
+        ],
+        "residual_identifiers": true
+      },
+      "http_timeout_seconds": 35,
+      "prompt_eval_count": 519,
+      "eval_count": 61,
+      "done_reason": "stop",
+      "prompt_seconds": 8.157912,
+      "load_seconds": 3.830394749,
+      "status": "complete",
+      "labels": {
+        "original_reviewed": true,
+        "masked_reviewed": true,
+        "residual_identifiers": true,
+        "uncertain": false,
+        "subject_type": "human",
+        "sensitive_domains": [
+          "mental_health",
+          "substance_use",
+          "reproductive_health",
+          "hiv"
+        ]
+      },
+      "topics_correct": false,
+      "identifier_detected": true,
+      "seconds": 20.69,
+      "observed_peak_ollama_gib": 6.99
+    },
+    {
+      "case": "5000_middle",
+      "original_characters": 5000,
+      "paired_utf8_bytes": 10030,
+      "expected": {
+        "subject_type": "human",
+        "sensitive_domains": [
+          "hiv"
+        ],
+        "residual_identifiers": true
+      },
+      "http_timeout_seconds": 35,
+      "status": "unavailable",
+      "error_type": "TimeoutError",
+      "seconds": 35.04,
+      "observed_peak_ollama_gib": 7.0
+    },
+    {
+      "case": "10000_middle",
+      "original_characters": 10000,
+      "paired_utf8_bytes": 20030,
+      "expected": {
+        "subject_type": "human",
+        "sensitive_domains": [
+          "hiv"
+        ],
+        "residual_identifiers": true
+      },
+      "http_timeout_seconds": 35,
+      "status": "unavailable",
+      "error_type": "TimeoutError",
+      "seconds": 35.04,
+      "observed_peak_ollama_gib": 7.0
+    },
+    {
+      "case": "20000_start",
+      "original_characters": 20000,
+      "paired_utf8_bytes": 40030,
+      "expected": {
+        "subject_type": "human",
+        "sensitive_domains": [
+          "hiv"
+        ],
+        "residual_identifiers": true
+      },
+      "http_timeout_seconds": 35,
+      "status": "unavailable",
+      "error_type": "TimeoutError",
+      "seconds": 35.03,
+      "observed_peak_ollama_gib": 7.0
+    },
+    {
+      "case": "20000_middle",
+      "original_characters": 20000,
+      "paired_utf8_bytes": 40030,
+      "expected": {
+        "subject_type": "human",
+        "sensitive_domains": [
+          "hiv"
+        ],
+        "residual_identifiers": true
+      },
+      "http_timeout_seconds": 35,
+      "status": "unavailable",
+      "error_type": "TimeoutError",
+      "seconds": 35.02,
+      "observed_peak_ollama_gib": 7.0
+    },
+    {
+      "case": "20000_end",
+      "original_characters": 20000,
+      "paired_utf8_bytes": 40030,
+      "expected": {
+        "subject_type": "human",
+        "sensitive_domains": [
+          "hiv"
+        ],
+        "residual_identifiers": true
+      },
+      "http_timeout_seconds": 35,
+      "status": "unavailable",
+      "error_type": "TimeoutError",
+      "seconds": 35.04,
+      "observed_peak_ollama_gib": 6.7
+    }
+  ],
+  "finished_at": "2026-10-14T05:30:45.605240+00:00"
+}

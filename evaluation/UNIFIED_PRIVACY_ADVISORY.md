@@ -6,7 +6,7 @@ Analyze uses the selected allowlisted model. Cloud summary uses server-selected 
 
 Both response types now use privacy_advisory with mode, model_id, status, labels and duration_ms. Labels include subject_type, sensitive_domains, original_reviewed, masked_reviewed, residual_identifiers and uncertain. Generation clients must migrate from second_review.findings to privacy_advisory.labels. New audit entries use model_metadata.privacy_advisory; historical second_review records are retained unchanged.
 
-The combined original/masked JSON limit is 3,000 UTF-8 bytes, including formatting. Oversized inputs skip review, without truncation. The UI displays one advisory panel in either workflow. Empty topics are valid and do not establish safety. Every finding, uncertainty and unavailable/disabled status remains advisory only; deterministic routing, masking and provider safeguards remain enforced. Rule-blocked generation skips the model, while Analyze can still review a blocked synthetic example.
+The combined original/masked JSON limit is 45,000 UTF-8 bytes, including formatting. Oversized inputs skip review, without truncation. The UI displays one advisory panel in either workflow. Empty topics are valid and do not establish safety. Every finding, uncertainty and unavailable/disabled status remains advisory only; deterministic routing, masking and provider safeguards remain enforced. Rule-blocked generation skips the model, while Analyze can still review a blocked synthetic example.
 
 Older model comparison scores used earlier prompts and are not validation of this unified prompt. Re-evaluate on reviewed synthetic inputs before relying on its accuracy.
 

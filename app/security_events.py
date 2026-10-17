@@ -35,7 +35,7 @@ class SecurityEventsMiddleware:
         started = monotonic()
         status = None
         endpoint = scope["path"].rstrip("/") or "/"
-        if endpoint not in {"/", "/health", "/analyze", "/simulate", "/generate", "/docs", "/openapi.json", "/redoc"}:
+        if endpoint not in {"/", "/health", "/analyze", "/simulate", "/generate", "/auth/verify", "/docs", "/openapi.json", "/redoc"}:
             endpoint = "other"
         try:
             client_ip = str(ipaddress.ip_address((scope.get("client") or [None])[0]))

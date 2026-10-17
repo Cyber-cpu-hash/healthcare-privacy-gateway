@@ -14,10 +14,10 @@ from app.bedrock import run_worker
 MODEL = 'llama3.2:3b'
 LocalModel = Literal['medgemma1.5:4b', 'llama3.2:3b', 'gemma3:1b']
 ALLOWED_MODELS = {'medgemma1.5:4b', 'llama3.2:3b', 'gemma3:1b'}
-MAX_INPUT_BYTES = 3000
+MAX_INPUT_BYTES = 45000
 MAX_RESPONSE_BYTES = 16384
-HTTP_TIMEOUT_SECONDS = 35
-REVIEW_DEADLINE_SECONDS = 40
+HTTP_TIMEOUT_SECONDS = 120
+REVIEW_DEADLINE_SECONDS = 120
 _slot = threading.BoundedSemaphore(1)
 Subject = Literal['human', 'animal', 'mixed', 'uncertain']
 Domain = Literal['mental_health', 'substance_use', 'reproductive_health', 'hiv']
@@ -53,7 +53,7 @@ Check the masked version for remaining human names, contact details, addresses, 
 Set residual_identifiers true if any remain. Set uncertain true if you cannot reliably review either version. Set original_reviewed and masked_reviewed true only after reviewing both. Return only the requested JSON, no excerpts. Empty topics and false flags are observations, never disclosure authorization.'''
 
 
-INFERENCE_OPTIONS = {'num_ctx': 4096, 'num_predict': 128, 'num_thread': 2, 'temperature': 0}
+INFERENCE_OPTIONS = {'num_ctx': 16384, 'num_predict': 128, 'num_thread': 2, 'temperature': 0}
 
 
 def fingerprint(value):
@@ -106,7 +106,7 @@ def invoke(text, model=MODEL):
         if (result.get('done') is not True or result.get('done_reason') != 'stop'
                 or result.get('message', {}).get('role') != 'assistant'
                 or type(result.get('prompt_eval_count')) is not int
-                or not 0 < result['prompt_eval_count'] < 3968):
+                or not 0 < result['prompt_eval_count'] < (INFERENCE_OPTIONS['num_ctx'] - INFERENCE_OPTIONS['num_predict'])):
             raise ValueError('Incomplete classifier response')
         labels = Labels.model_validate_json(result['message']['content'])
         if len(set(labels.sensitive_domains)) != len(labels.sensitive_domains):

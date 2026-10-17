@@ -10,7 +10,7 @@ MODELS = {
     "haiku-4-5": "us.anthropic.claude-haiku-4-5-20251001-v1:0",
     "nova-micro": "us.amazon.nova-micro-v1:0",
 }
-MAX_INPUT_BYTES = 24_000
+MAX_INPUT_BYTES = 45_000
 MAX_OUTPUT_TOKENS = 512
 MAX_RESPONSE_CHARACTERS = 20_000
 DEADLINE_SECONDS = 25

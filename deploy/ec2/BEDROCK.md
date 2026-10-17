@@ -69,7 +69,7 @@ This is a call budget, not a dollar billing guarantee. Keep tester labels stable
 across key rotations; changing labels starts a separate quota. The ledger must
 be retained to keep duplicate protection; deleting it forfeits that protection.
 
-Input is capped at 24,000 UTF-8 bytes after masking, plus the fixed prompt;
+Input is capped at 45,000 UTF-8 bytes after masking, plus the fixed prompt;
 output at 512 tokens. Nova extended thinking is explicitly disabled. No tools,
 streaming or automatic SDK retries. Each provider call runs in an isolated
 process with a 25-second deadline (plus cleanup). Terminating the client cannot

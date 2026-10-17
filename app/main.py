@@ -51,6 +51,14 @@ async def landing_page(request: Request):
     return await frontend.get_response('landing.html', request.scope)
 
 
+@app.post("/auth/verify", dependencies=[Security(api_key_header)])
+def verify_tester_access(request: Request):
+    # RequestLimitsMiddleware authenticates and rate-limits before this handler.
+    # No clinical processing, database write, or model call is needed.
+    from starlette.responses import JSONResponse
+    return JSONResponse({"status": "verified"}, headers={"Cache-Control": "no-store"})
+
+
 @app.get("/health")
 def health_check():
 

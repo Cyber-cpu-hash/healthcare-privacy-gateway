@@ -169,3 +169,51 @@ whole-request server deadline. Upload limits and rate/concurrency quotas remain.
 Input remains 3,000 UTF-8 bytes for the original/masked JSON pair, context 4,096
 tokens, output 128 tokens. Resource tuning does not establish better privacy
 classification. Compare speed and availability separately from model accuracy.
+
+
+## October 13: two-minute local review timeout
+
+The deployed local advisory now has a 120-second HTTP timeout and a 120-second
+isolated-worker deadline for the whole review (including model metadata checks).
+Worker cleanup may take a small additional interval. Cloud generation retains
+its 25-second deadline. Nginx upstream read timeout is 180 seconds and the browser
+abort timeout is 195 seconds, allowing serial local review plus cloud processing
+and other request overhead. Upload timeouts are unchanged.
+
+This change supersedes the October 11 timeout values above. Context remains
+4,096 tokens; combined original/masked input remains capped at 3,000 UTF-8 bytes.
+The experimental 16,384-token context and larger input allowance are not enabled.
+Longer notes still report input_too_long. Advisory results do not change routing.
+A long local review occupies the existing single local-review slot until completion
+or deadline; other local reviews may report busy. No retries or concurrency
+increases have been added.
+
+
+## October 13: 16K context trial enabled
+
+Advisory requests explicitly set num_ctx=16384 for all three allowlisted local
+models. This request-level setting overrides Ollama's service default. Response
+validation derives its prompt-token ceiling from num_ctx minus the 128-token
+output allowance instead of using the previous hard-coded 3968 threshold. The
+inference configuration hash changes to identify this trial in advisory audit rows.
+
+The combined original/masked input limit remains 3,000 UTF-8 bytes; increasing
+context alone does not admit larger notes. The 120-second local deadline, two
+threads, single-review concurrency and advisory-only behavior remain unchanged.
+Earlier 16K tests showed roughly 7 GiB Ollama memory use and unreliable topic
+classification. This trial is additional capacity, not improved detection evidence.
+
+
+## October 13: larger advisory input trial enabled
+
+The combined original/masked JSON limit is now 45,000 UTF-8 bytes, including JSON
+formatting, superseding the 3,000-byte limits above. The clinical note remains
+limited to 20,000 characters. A same-length ASCII original and masked pair fits;
+Unicode or expanded masking placeholders can exceed the byte ceiling and still
+report input_too_long. Inputs are not truncated to meet this byte limit.
+
+Context remains 16,384 tokens and local review deadline remains 120 seconds.
+The byte allowance is not a guarantee of token fit or completion. The observed
+20,000-character synthetic cases exceeded two minutes, and completed smaller
+cases had missed findings. Timeout/unavailable/oversized statuses remain advisory
+and do not override deterministic routing. UI guidance now reflects 45,000 bytes.

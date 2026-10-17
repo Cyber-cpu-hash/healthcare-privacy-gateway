@@ -19,7 +19,7 @@ class AdvisorTests(unittest.TestCase):
         with patch.object(advisor, 'run_worker') as worker:
             with patch.dict(os.environ, {'LOCAL_PRIVACY_ADVISORY_ENABLED': 'false'}):
                 self.assertEqual(advisor.review('note', 'note').status, 'disabled')
-            self.assertEqual(advisor.review('é' * 1501, 'note').status, 'input_too_long')
+            self.assertEqual(advisor.review('é' * (advisor.MAX_INPUT_BYTES // 2 + 1), 'note').status, 'input_too_long')
             worker.assert_not_called()
 
     def test_busy_does_not_queue(self):
@@ -48,7 +48,7 @@ class AdvisorTests(unittest.TestCase):
         connection.getresponse.return_value.read.return_value = json.dumps(raw).encode()
         with patch.object(advisor.http.client, 'HTTPConnection', return_value=connection) as factory:
             result = advisor.invoke('synthetic')
-        factory.assert_called_once_with('127.0.0.1', 11434, timeout=35)
+        factory.assert_called_once_with('127.0.0.1', 11434, timeout=120)
         self.assertEqual(connection.request.call_args.args[:2], ('POST', '/api/chat'))
         self.assertEqual(connection.getresponse.return_value.read.call_args.args, (16385,))
         connection.close.assert_called_once()
@@ -109,9 +109,9 @@ class AdvisorTests(unittest.TestCase):
                 self.assertEqual(result.status, 'complete')
                 self.assertEqual(result.model_digest, 'sha256:' + 'a' * 64)
                 self.assertEqual(result.model_id, model)
-                self.assertEqual(worker.call_args.kwargs, {'deadline_seconds': 40})
+                self.assertEqual(worker.call_args.kwargs, {'deadline_seconds': 120})
                 self.assertEqual(worker.call_args.args[0], {'text': {'original': 'note', 'masked': 'note'}, 'model': model})
-                self.assertEqual(advisor.review('x' * 3001, 'note', model).model_id, model)
+                self.assertEqual(advisor.review('x' * (advisor.MAX_INPUT_BYTES + 1), 'note', model).model_id, model)
             request = SimpleNamespace(state=SimpleNamespace())
             with patch('app.main.detect_phi', return_value=[]), patch('app.main.review_privacy', return_value=result) as reviewer:
                 response = analyze_request(AnalysisRequest(text='note', local_model=model), request)
@@ -152,3 +152,32 @@ class AdvisorTests(unittest.TestCase):
         with patch.object(advisor, 'invoke', return_value={}), patch.object(advisor, 'model_digest', side_effect=[digest, 'sha256:' + 'b' * 64]):
             advisor._worker(connection, payload)
         connection.send.assert_called_with({'error': 'unavailable'})
+
+    def test_context_limit_tracks_inference_configuration_and_reserves_output(self):
+        value = dict(subject_type='human', sensitive_domains=[], original_reviewed=True,
+                     masked_reviewed=True, residual_identifiers=False, uncertain=False)
+        self.assertEqual(self.invoke_response(value, prompt_eval_count=16000), value)
+        for count in [0, -1, True, 16256, 16384, '100']:
+            with self.subTest(count=count), self.assertRaises(ValueError):
+                self.invoke_response(value, prompt_eval_count=count)
+        with patch.dict(advisor.INFERENCE_OPTIONS, {'num_ctx': 4096}):
+            with self.assertRaises(ValueError):
+                self.invoke_response(value, prompt_eval_count=3968)
+
+    def test_combined_input_byte_boundary_and_full_length_note(self):
+        labels = dict(subject_type='human', sensitive_domains=[], original_reviewed=True,
+                      masked_reviewed=True, residual_identifiers=False, uncertain=False)
+        metadata = {'labels': labels, 'model_digest': 'sha256:' + 'a' * 64}
+        overhead = len(json.dumps({'original': '', 'masked': ''}, ensure_ascii=False).encode('utf-8'))
+        boundary = 'a' * (advisor.MAX_INPUT_BYTES - overhead)
+        with patch.object(advisor, 'run_worker', return_value=metadata) as worker:
+            self.assertEqual(advisor.review(boundary, '').status, 'complete')
+            worker.assert_called_once()
+            worker.reset_mock()
+            self.assertEqual(advisor.review(boundary + 'a', '').status, 'input_too_long')
+            worker.assert_not_called()
+            self.assertEqual(advisor.review('a' * 20000, 'a' * 20000).status, 'complete')
+            worker.assert_called_once()
+            worker.reset_mock()
+            self.assertEqual(advisor.review('界' * 20000, '界' * 20000).status, 'input_too_long')
+            worker.assert_not_called()

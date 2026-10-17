@@ -27,7 +27,7 @@ const examples = {
 function updateExampleHelp() {
   const selected = Object.hasOwn(examples, $('synthetic-example').value) ? examples[$('synthetic-example').value] : null;
   $('example-help').textContent = selected
-    ? `Expected advisory: ${selected.expected} This is a test expectation, not a model result or legal determination.`
+    ? `Expected result for this synthetic example: ${selected.expected}`
     : 'Choose a synthetic example to preview its test expectation.';
 }
 const length = value => { let count = 0; for (const character of value) { if (++count > 20000) break; } return count; };
@@ -35,6 +35,69 @@ const IDLE_MS = 5 * 60 * 1000;
 let lastActivity = Date.now();
 let sessionVersion = 0;
 let revealTimer;
+let keyCheck = null;
+let keyCheckVersion = 0;
+function keyStatus(message, state = '') {
+  $('key-status').textContent = message;
+  $('key-status').classList.toggle('success', state === 'success');
+  $('key-status').classList.toggle('error', state === 'error');
+}
+function resetKeyVerification() {
+  keyCheckVersion++;
+  keyCheck?.abort();
+  keyCheck = null;
+  $('verify-key').disabled = busy;
+  $('verify-key').textContent = 'Verify key';
+  keyStatus('Enter your key, then select Verify key.');
+}
+async function verifyKey() {
+  if (busy || keyCheck) return;
+  const key = $('api-key').value;
+  if (!key || !/^[\x21-\x7e]{1,128}$/.test(key)) {
+    keyStatus('Enter a valid tester key without spaces.', 'error');
+    $('api-key').focus();
+    return;
+  }
+  hideKey();
+  const version = ++keyCheckVersion;
+  const controller = new AbortController();
+  keyCheck = controller;
+  $('verify-key').disabled = true;
+  $('verify-key').textContent = 'Verifying…';
+  keyStatus('Checking your key…');
+  const timer = setTimeout(() => controller.abort(), 10000);
+  try {
+    const response = await fetch('/auth/verify', {
+      method: 'POST', headers: {'Content-Type': 'application/json', 'X-API-Key': key},
+      body: '{}', cache: 'no-store', credentials: 'omit', redirect: 'error', signal: controller.signal
+    });
+    if (version !== keyCheckVersion) return;
+    if (response.ok) {
+      const data = await response.json();
+      if (version !== keyCheckVersion) return;
+      if (data.status !== 'verified') throw new Error();
+      keyStatus('Key verified. You’re ready to submit a note.', 'success');
+    } else {
+      keyStatus(response.status === 401 ? 'Key not accepted. Check it and try again.' :
+        response.status === 429 ? 'Too many attempts. Wait a minute and try again.' :
+        'Could not verify your key. Please try again shortly.', 'error');
+    }
+  } catch {
+    if (version === keyCheckVersion) keyStatus('Could not verify your key. Check your connection and try again.', 'error');
+  } finally {
+    clearTimeout(timer);
+    if (version === keyCheckVersion) {
+      keyCheck = null;
+      $('verify-key').disabled = busy;
+      $('verify-key').textContent = 'Verify key';
+    }
+  }
+}
+$('verify-key').addEventListener('click', verifyKey);
+$('api-key').addEventListener('keydown', event => {
+  if (event.key === 'Enter') { event.preventDefault(); return verifyKey(); }
+});
+
 function hideKey() {
   clearTimeout(revealTimer);
   $('api-key').type = 'password';
@@ -43,6 +106,7 @@ function hideKey() {
 }
 function endSession(message = 'Session ended. Key, notes, and results cleared.') {
   sessionVersion++;
+  resetKeyVerification();
   generationAttempt = null;
   activeRequest?.abort();
   activeRequest = null;
@@ -106,7 +170,7 @@ function counter() {
 function updateMode() {
   $('local-model-options').hidden = mode() !== 'analyze';
   $('simulation-options').hidden = mode() !== 'simulate';
-  $('mode-help').textContent = {simulate: 'Test masking and local token restoration. No cloud LLM is called.', analyze: 'Inspect masking and compare advisory labels from a local model.', generate: 'Send the rule-approved masked note for a cloud summary. Local Llama review is advisory only and does not change routing. Synthetic data only.'}[mode()];
+  $('mode-help').textContent = {simulate: 'Test masking and local token restoration. No cloud LLM is called.', analyze: 'Inspect masking and compare advisory labels from a local model.', generate: 'Generate a cloud summary from the policy-approved masked note.'}[mode()];
   $('submit').textContent = submitLabel();
   clearResult();
 }
@@ -120,6 +184,7 @@ function setBusy(value) {
   $('api-key').disabled = value;
   $('toggle-key').disabled = value;
   $('clear-key').disabled = value;
+  $('verify-key').disabled = value || keyCheck !== null;
   $('results-title').textContent = value ? 'Processing your note…' : 'Review the result';
   $('results-title').closest('section').setAttribute('aria-busy', String(value));
   $('submit').textContent = value ? 'Processing…' : submitLabel();
@@ -169,7 +234,7 @@ function render(data, workflow, elapsed, requestId) {
     if (!entities.length) {
       const empty = document.createElement('p');
       empty.className = 'result-help';
-      empty.textContent = 'No identifiers detected. Detection is not a guarantee of de-identification.';
+      empty.textContent = 'No identifiers detected.';
       container.append(empty);
     } else {
       const wrapper = document.createElement('div');
@@ -193,15 +258,14 @@ function render(data, workflow, elapsed, requestId) {
     const advisory = data.privacy_advisory;
     if (advisory && advisory.status !== 'disabled') {
       const statuses = {
-        input_too_long: 'Not run: the local review accepts up to 3,000 UTF-8 bytes including both versions and formatting. The original and masked text together exceed the review limit; neither was truncated.',
+        input_too_long: 'Not run: the local review accepts up to 45,000 UTF-8 bytes including both versions and formatting. The original and masked text together exceed the review limit; neither was truncated.',
         busy: 'Not run: the local reviewer is busy. Existing analysis is shown above.',
         unavailable: 'No usable local review was returned. Existing analysis is shown above.'
       };
       const result = advisory.status === 'complete'
-        ? `Subject: ${advisory.labels.subject_type}\nSuggested topics: ${advisory.labels.sensitive_domains.join(', ') || 'None suggested — this does not mean safe'}\nPossible remaining identifiers: ${advisory.labels.residual_identifiers ? 'Yes' : 'No'}\nUncertain: ${advisory.labels.uncertain ? 'Yes' : 'No'}\nReview time: ${(advisory.duration_ms / 1000).toFixed(2)} s`
+        ? `Subject: ${advisory.labels.subject_type}\nSuggested topics: ${advisory.labels.sensitive_domains.join(', ') || 'None suggested'}\nPossible remaining identifiers: ${advisory.labels.residual_identifiers ? 'Yes' : 'No'}\nUncertain: ${advisory.labels.uncertain ? 'Yes' : 'No'}\nReview time: ${(advisory.duration_ms / 1000).toFixed(2)} s`
         : (statuses[advisory.status] || 'No local review available.');
-      const warning = {'medgemma1.5:4b': 'This model missed all sensitive-topic cases in our initial test.', 'llama3.2:3b': 'This model missed sensitive content and followed an embedded malicious instruction in testing.', 'gemma3:1b': 'This model frequently assigned incorrect sensitive-topic labels in testing.'}[advisory.model_id] || 'This model is not validated for privacy decisions.';
-      section(`${localModels[advisory.model_id] || 'Local model'} — advisory only`, `${result}\n\n${warning} Suggestions do not change masking, policy, or cloud forwarding. Mental health, substance use, reproductive health, HIV, and possible remaining identifiers are evaluated.`);
+      section(`${localModels[advisory.model_id] || 'Local model'} — advisory only`, result);
     }
   $('raw-json').textContent = JSON.stringify(data, null, 2);
   $('request-id').textContent = requestId || 'Not provided';
@@ -244,7 +308,7 @@ form.addEventListener('submit', async event => {
   const controller = new AbortController();
   const requestVersion = sessionVersion;
   activeRequest = controller;
-  const timeout = setTimeout(() => controller.abort(), 105000);
+  const timeout = setTimeout(() => controller.abort(), 195000);
   const started = performance.now();
   try {
     const response = await fetch(`/${workflow}`, {method: 'POST', headers: {'Content-Type': 'application/json', 'X-API-Key': key, 'X-Gateway-Client': 'ui'}, body: encoded, signal: controller.signal, cache: 'no-store', credentials: 'omit', redirect: 'error'});
@@ -280,7 +344,7 @@ form.addEventListener('submit', async event => {
   } catch (error) {
     if (requestVersion !== sessionVersion) return;
     clearResult();
-    showError(error?.name === 'AbortError' ? 'The browser stopped waiting after 75 seconds. The server may still be processing; wait before retrying.' : error instanceof UserFacingError ? error.message : 'The gateway response could not be processed. Keep your request unchanged and try again later.');
+    showError(error?.name === 'AbortError' ? 'The browser stopped waiting after 195 seconds. The server may still be processing; wait before retrying.' : error instanceof UserFacingError ? error.message : 'The gateway response could not be processed. Keep your request unchanged and try again later.');
   } finally {
     clearTimeout(timeout);
     if (requestVersion === sessionVersion) { activeRequest = null; setBusy(false); }
@@ -289,7 +353,7 @@ form.addEventListener('submit', async event => {
 form.querySelectorAll('input[name="mode"]').forEach(element => element.addEventListener('change', updateMode));
 $('local-model').addEventListener('change', clearResult);
 ['note', 'project', 'simulated-response'].forEach(id => $(id).addEventListener('input', () => { generationAttempt = null; counter(); clearResult(); }));
-$('api-key').addEventListener('input', () => { generationAttempt = null; clearResult(); });
+$('api-key').addEventListener('input', () => { resetKeyVerification(); generationAttempt = null; clearResult(); });
 $('toggle-key').addEventListener('click', () => {
   const show = $('api-key').type === 'password';
   hideKey();
@@ -298,7 +362,7 @@ $('toggle-key').addEventListener('click', () => {
   $('toggle-key').setAttribute('aria-pressed', String(show));
   if (show) revealTimer = setTimeout(hideKey, 10000);
 });
-$('clear-key').addEventListener('click', () => { generationAttempt = null; $('api-key').value = ''; hideKey(); clearResult(); });
+$('clear-key').addEventListener('click', () => { resetKeyVerification(); generationAttempt = null; $('api-key').value = ''; hideKey(); clearResult(); });
 $('end-session').addEventListener('click', () => endSession());
 $('synthetic-example').addEventListener('change', updateExampleHelp);
 $('load-sample').addEventListener('click', () => {

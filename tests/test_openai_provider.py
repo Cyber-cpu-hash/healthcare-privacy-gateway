@@ -34,7 +34,7 @@ class OpenAIAdapterTests(unittest.TestCase):
         self.assertEqual(payload['max_output_tokens'], 512)
         self.assertEqual(payload['input'], [{'role': 'user', 'content': '[PERSON_001] attended.'}])
         with self.assertRaises(GenerationError):
-            provider.responses_payload('x'*24001, provider.MODEL)
+            provider.responses_payload('x'*45001, provider.MODEL)
 
     def test_response_validation(self):
         valid = response()

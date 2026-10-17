@@ -109,7 +109,7 @@ class AdapterTests(unittest.TestCase):
 
     def test_local_deadline_override_does_not_extend_cloud_default(self):
         from app.bedrock import run_worker
-        for options, expected in [({}, 25), ({'deadline_seconds': 40}, 40)]:
+        for options, expected in [({}, 25), ({'deadline_seconds': 120}, 120)]:
             context = MagicMock()
             reader, writer = MagicMock(), MagicMock()
             context.Pipe.return_value = reader, writer

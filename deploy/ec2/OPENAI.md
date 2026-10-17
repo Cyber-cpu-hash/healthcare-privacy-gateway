@@ -29,7 +29,7 @@ set `OPENAI_ENABLED=false` and restart. Switching back requires setting
 Only the allowlisted snapshot above is supported initially. The request sends
 masked text and a fixed summary instruction, with no project name, token map,
 tester credentials, conversation history or tools. It uses `store=false`, a
-512-token output cap, a 24,000-byte masked input cap, a bounded response read,
+512-token output cap, a 45,000-byte masked input cap, a bounded response read,
 verified TLS to a fixed destination, and a 25-second process deadline. There are
 no redirects or automatic retries. Failed/ambiguous calls consume an attempt;
 timeouts do not guarantee cancellation or absence of charges at the provider.

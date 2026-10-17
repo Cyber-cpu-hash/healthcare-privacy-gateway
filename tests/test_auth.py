@@ -26,6 +26,26 @@ class APIKeyTests(unittest.TestCase):
         self.client = TestClient(app)
         self.addCleanup(self.client.close)
 
+    def test_verify_key_checks_auth_without_processing_or_database(self):
+        with patch('app.main.detect_phi') as detector, patch('app.main.review_privacy') as reviewer, patch.object(app.state.audit_store, 'write') as audit:
+            response = self.client.post('/auth/verify', json={}, headers={'X-API-Key': self.key})
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json(), {'status': 'verified'})
+            self.assertEqual(response.headers['cache-control'], 'no-store')
+            detector.assert_not_called()
+            reviewer.assert_not_called()
+            audit.assert_not_called()
+        for headers in [{}, {'X-API-Key': 'wrong'}, [('X-API-Key', self.key), ('X-API-Key', self.key)]]:
+            response = self.client.post('/auth/verify', json={}, headers=headers)
+            self.assertEqual(response.status_code, 401)
+            self.assertNotIn(self.key, response.text)
+
+    def test_verify_key_is_rate_limited(self):
+        app.state.request_limiter = RequestLimiter(requests_per_minute=1)
+        for expected in [200, 429]:
+            response = self.client.post('/auth/verify', json={}, headers={'X-API-Key': self.key})
+            self.assertEqual(response.status_code, expected)
+
     def test_missing_and_wrong_keys_stop_processing_on_both_routes(self):
         for endpoint in ("/analyze", "/simulate"):
             for headers in ({}, {"X-API-Key": "wrong"}):

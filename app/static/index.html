@@ -15,7 +15,7 @@
     <div class="sidebar-label">RESEARCH TOOLS</div>
     <div class="nav-current"><span aria-hidden="true">▦</span> Research workspace</div>
     <a class="nav-link" href="/docs" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">↗</span> API documentation</a>
-    <div class="sidebar-bottom"><span class="small-dot"></span> Prototype environment<p>Built for synthetic and<br>de-identified data.</p><span class="version">GATEWAY / 0.2</span></div>
+    <div class="sidebar-bottom"><span class="small-dot"></span> Prototype environment<span class="version">GATEWAY / 0.2</span></div>
   </aside>
   <section id="privacy-screen" class="privacy-screen" hidden aria-labelledby="privacy-title">
     <h1 id="privacy-title">Workspace hidden</h1>
@@ -27,10 +27,10 @@
     <header class="topbar"><span>Workspace <span class="slash">/</span> <strong>Clinical research</strong></span><span id="service-status" class="service-status">Checking service…</span></header>
     <main>
       <div class="page-heading"><div><p class="eyebrow">PRIVATE BY DESIGN</p><h1>Research workspace</h1><p class="subtitle">Inspect sensitive data. Test masking. Trace the result.</p></div><span class="demo-badge">DEMO WORKSPACE</span></div>
-      <div class="notice"><span class="notice-icon" aria-hidden="true">i</span><div><strong>Use synthetic or already de-identified notes only.</strong><p>This demo processes input on AWS. It does not establish a hospital-local privacy boundary.</p></div></div>
+      <div class="notice"><span class="notice-icon" aria-hidden="true">i</span><div><strong>Research demo hosted on AWS. Use synthetic or de-identified notes only.</strong></div></div>
       <section class="connection-card" aria-labelledby="connection-title">
         <div class="connection-intro"><span class="step-number">01</span><div><h2 id="connection-title">Tester access</h2><p>Your key stays in this page and is sent only to this gateway.</p></div></div>
-        <div class="key-control"><label for="api-key">API key</label><div class="key-row"><input id="api-key" type="password" placeholder="Paste your tester API key" maxlength="128" autocomplete="off" spellcheck="false" autocapitalize="off" aria-describedby="key-help"><button id="toggle-key" type="button" class="quiet-button" aria-pressed="false">Show</button><button id="clear-key" type="button" class="quiet-button">Clear</button></div><span id="key-help" class="field-hint">Not saved to browser storage. Cleared after 5 minutes idle or when you leave. Show hides after 10 seconds.</span><button id="end-session" type="button" class="quiet-button">End session</button><p id="session-status" class="field-hint" role="status">End session clears your key, notes, and results. It does not revoke your tester key.</p></div>
+        <div class="key-control"><label for="api-key">API key</label><div class="key-row"><input id="api-key" type="password" placeholder="Paste your tester API key" maxlength="128" autocomplete="off" spellcheck="false" autocapitalize="off" aria-describedby="key-help"><button id="toggle-key" type="button" class="quiet-button" aria-pressed="false">Show</button><button id="clear-key" type="button" class="quiet-button">Clear</button></div><div class="key-verification"><button id="verify-key" type="button" class="primary-button">Verify key</button><p id="key-status" class="key-status" role="status" aria-live="polite">Enter your key, then select Verify key.</p></div><span id="key-help" class="field-hint">Stored only in this page. Cleared when you leave or after 5 minutes idle.</span><button id="end-session" type="button" class="quiet-button">End session</button><p id="session-status" class="field-hint" role="status"></p></div>
       </section>
       <div class="workspace-grid">
         <section class="panel input-panel" aria-labelledby="input-title">
@@ -39,7 +39,7 @@
             <div class="workflow-block">
             <fieldset class="mode-fieldset"><legend>Choose a workflow</legend><div class="mode-switch"><label><input type="radio" name="mode" value="analyze" checked><span>Analyze PHI</span></label><label><input type="radio" name="mode" value="simulate"><span>Simulate round trip</span></label><label><input type="radio" name="mode" value="generate"><span>Cloud summary</span></label></div></fieldset>
             <p id="mode-help" class="mode-help">Inspect masking and compare advisory labels from a local model.</p>
-            <div id="local-model-options"><label for="local-model">Local privacy model</label><select id="local-model" aria-describedby="local-model-help"><option value="llama3.2:3b" selected>Llama 3.2 3B</option><option value="medgemma1.5:4b">MedGemma 1.5 4B</option><option value="gemma3:1b">Gemma 3 1B</option></select><p id="local-model-help" class="field-hint">Advisory only · Original + masked text: up to 3,000 UTF-8 bytes · One review at a time. Switching models may add loading time. None has passed privacy validation.</p></div>
+            <div id="local-model-options"><label for="local-model">Local privacy model</label><select id="local-model" aria-describedby="local-model-help"><option value="llama3.2:3b" selected>Llama 3.2 3B</option><option value="medgemma1.5:4b">MedGemma 1.5 4B</option><option value="gemma3:1b">Gemma 3 1B</option></select><p id="local-model-help" class="field-hint">Advisory only · Combined input limit: 45,000 UTF-8 bytes.</p></div>
             </div>
             <div class="note-block">
             <div class="examples-card">
@@ -48,7 +48,7 @@
             <p class="example-load-help">Load replaces the note and clears any simulated response. Nothing is submitted.</p>
             <details class="example-details"><summary>What this example tests</summary><p id="example-help" class="field-hint" aria-live="polite"></p></details>
             </div>
-            <div class="note-heading"><label for="note">Clinical note</label><span>Synthetic or de-identified only</span></div>
+            <div class="note-heading"><label for="note">Clinical note</label></div>
             <textarea maxlength="40000" id="note" rows="10" placeholder="Enter a synthetic clinical note to explore PHI detection…" autocomplete="off" spellcheck="false" aria-describedby="note-count"></textarea>
             <div class="input-footer"><span>Plain text · Unicode supported</span><span id="note-count">0 / 20,000</span></div>
             <div id="simulation-options" hidden><label for="simulated-response">Simulated model response <span class="optional">optional</span></label><textarea maxlength="40000" id="simulated-response" rows="3" placeholder="Use tokens such as [PERSON_001]. Leave blank to echo the masked note." autocomplete="off" spellcheck="false"></textarea><p class="field-hint">Local simulation only. No request is sent to a cloud LLM.</p></div>
@@ -64,11 +64,11 @@
         <section class="panel results-panel" aria-labelledby="results-title">
           <div class="panel-heading"><div class="title-group"><span class="step-number">03</span><h2 id="results-title">Review the result</h2></div><span class="panel-tag">OUTPUT</span></div>
           <div id="empty-state" class="empty-state"><div class="document-icon" aria-hidden="true">≡<span>✓</span></div><h3>A clearer view of your data</h3><p>Submit a note to see what was detected,<br>how it was masked, and the policy decision.</p><div class="empty-steps"><span>Detect</span><i>→</i><span>Mask</span><i>→</i><span>Review</span></div></div>
-          <div id="result-content" hidden><section class="result-section privacy-decision" aria-labelledby="privacy-decision-title"><h3 id="privacy-decision-title">Privacy decision</h3><div class="result-summary"><span id="policy" class="policy-badge"></span><span id="elapsed" class="result-time"></span></div><p id="decision-topics" class="result-help"></p><p id="policy-help" class="result-help"></p><p class="result-help decision-disclaimer">Demo policy result only. ALLOW or MASK does not confirm de-identification or permission to share patient data.</p><details id="policy-details" class="raw-result"><summary>Technical details</summary><pre id="policy-metadata"></pre></details></section><div id="result-sections"></div><details class="raw-result"><summary>Response details</summary><pre id="raw-json"></pre></details><div class="request-reference"><span>REQUEST ID</span><code id="request-id"></code></div></div>
+          <div id="result-content" hidden><section class="result-section privacy-decision" aria-labelledby="privacy-decision-title"><h3 id="privacy-decision-title">Privacy decision</h3><div class="result-summary"><span id="policy" class="policy-badge"></span><span id="elapsed" class="result-time"></span></div><p id="decision-topics" class="result-help"></p><p id="policy-help" class="result-help"></p><p class="result-help decision-disclaimer">A policy result does not certify de-identification or permission to share.</p><details id="policy-details" class="raw-result"><summary>Technical details</summary><pre id="policy-metadata"></pre></details></section><div id="result-sections"></div><details class="raw-result"><summary>Response details</summary><pre id="raw-json"></pre></details><div class="request-reference"><span>REQUEST ID</span><code id="request-id"></code></div></div>
           <div id="result-status" class="sr-only" role="status" aria-live="polite"></div>
         </section>
       </div>
-      <footer class="page-footer"><span>Clinical research privacy gateway</span><span>Detection can miss identifiers. Review every result.</span></footer>
+      <footer class="page-footer"><span>Clinical research privacy gateway</span></footer>
     </main>
   </div>
 </body>

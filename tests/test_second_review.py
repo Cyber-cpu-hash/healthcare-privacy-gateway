@@ -10,7 +10,7 @@ class PairedReviewTests(unittest.TestCase):
         self.addCleanup(env.stop)
     def test_full_pair_size_and_failures_withhold(self):
         with patch.object(gate, 'run_worker') as worker:
-            result = gate.review('x'*3000, 'x')
+            result = gate.review('x'*gate.MAX_INPUT_BYTES, 'x')
             self.assertEqual(result.status, 'input_too_long')
             self.assertEqual(result.mode, 'advisory')
             worker.assert_not_called()

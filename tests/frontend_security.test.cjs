@@ -162,3 +162,46 @@ test('unexpected response errors never reveal response fragments', async () => {
   assert.doesNotMatch(s.element('error').textContent, /PRIVATE_RESPONSE_FRAGMENT/);
   assert.equal(s.element('result-content').hidden, true);
 });
+
+test('verify key sends no note and confirms only a verified response', async () => {
+  const s = setup();
+  s.element('api-key').value = 'k'.repeat(32);
+  s.element('note').value = 'PRIVATE_NOTE';
+  const pending = s.fire('verify-key','click');
+  assert.equal(s.calls[0].url, '/auth/verify');
+  assert.equal(s.calls[0].options.body, '{}');
+  assert.equal(s.calls[0].options.redirect, 'error');
+  assert.equal(s.element('verify-key').disabled, true);
+  s.finish({ok:true,json:async()=>({status:'verified'})});
+  await pending;
+  assert.match(s.element('key-status').textContent, /Key verified/);
+  assert.equal(s.element('verify-key').disabled, false);
+  s.fire('api-key','input');
+  assert.doesNotMatch(s.element('key-status').textContent, /Key verified/);
+});
+
+test('Enter verifies keys and errors do not display server content', async () => {
+  const s = setup();
+  s.element('api-key').value = 'k'.repeat(32);
+  let prevented = false;
+  const pending = s.fire('api-key','keydown',{key:'Enter',preventDefault(){prevented=true;}});
+  s.finish({ok:false,status:401,json:async()=>({detail:'SECRET'})});
+  await pending;
+  assert.equal(prevented,true);
+  assert.match(s.element('key-status').textContent, /not accepted/);
+  assert.doesNotMatch(s.element('key-status').textContent, /SECRET/);
+});
+
+test('clear and end session prevent stale key-verification confirmation', async () => {
+  for (const action of ['clear-key','end-session']) {
+    const s=setup();
+    s.element('api-key').value='k'.repeat(32);
+    const pending=s.fire('verify-key','click');
+    s.fire(action,'click');
+    assert.equal(s.calls[0].options.signal.aborted,true);
+    s.finish({ok:true,json:async()=>({status:'verified'})});
+    await pending;
+    assert.doesNotMatch(s.element('key-status').textContent,/Key verified/);
+    assert.equal(s.element('api-key').value,'');
+  }
+});
