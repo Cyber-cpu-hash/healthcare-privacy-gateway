@@ -28,7 +28,7 @@ from app.auth import api_key_header
 from app.request_limits import RequestLimiter, RequestLimitsMiddleware
 from app.security_events import SecurityEventsMiddleware
 from app.frontend import frontend
-from app.privacy_advisor import review as review_privacy
+from app.local_review_budget import review_for_request as review_privacy
 
 
 app = FastAPI(
@@ -67,6 +67,18 @@ def health_check():
     }
 
 
+@app.get("/ready")
+def model_readiness():
+    from app.model_monitor import readiness
+    from starlette.responses import JSONResponse
+    status = readiness()
+    return JSONResponse(
+        {"local_model": status},
+        status_code=200 if status in ('ready', 'disabled') else 503,
+        headers={"Cache-Control": "no-store"},
+    )
+
+
 @processing.post(
     "/analyze",
     response_model=GatewayResponse
@@ -100,7 +112,7 @@ def analyze_request(
     record_decision(http_request, phi_entities, action, decision)
 
     # Advisory-only, local classification: never feed this into policy or masking.
-    advisory = review_privacy(request.text, masked_text, request.local_model)
+    advisory = review_privacy(request.text, masked_text, http_request)
     if http_request is not None:
         http_request.state.privacy_advisory = advisory.model_dump()
 
@@ -181,7 +193,7 @@ def generate_request(request: GenerationRequest, http_request: Request):
             raise GenerationError("GENERATION_DAILY_LIMIT", 429)
         if eligibility != "eligible":
             raise GenerationError("GENERATION_AUDIT_UNAVAILABLE")
-        advisory = review_privacy(request.text, masked_text)
+        advisory = review_privacy(request.text, masked_text, http_request)
         http_request.state.privacy_advisory = advisory.model_dump()
         # Advisory only: findings and review availability never change routing.
         try:

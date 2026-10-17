@@ -103,6 +103,16 @@ class PostgresAuditStore:
         except Exception:
             raise AuditUnavailable("Audit database unavailable") from None
 
+    def reserve_local_review(self, tester_id, request_id, daily_limit):
+        try:
+            with self._connect() as connection:
+                return connection.execute(
+                    "SELECT gateway_audit.reserve_local_review(%s, %s, %s)",
+                    (tester_id, request_id, daily_limit),
+                ).fetchone()[0]
+        except Exception:
+            raise AuditUnavailable("Local review budget unavailable") from None
+
     def initialize(self):
         """Explicit setup using an owner connection; never run on request paths."""
         try:

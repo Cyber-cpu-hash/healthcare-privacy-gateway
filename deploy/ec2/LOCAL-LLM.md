@@ -1,219 +1,177 @@
-# Local classifier runtime on EC2
+# Local privacy models on the GPU server
 
-Updated on 2026-10-10 (America/Los_Angeles), after resizing the existing EC2 to m7i.xlarge (4 vCPUs, 16 GiB RAM):
+Target deployment: existing Ubuntu EC2 upgraded to g5.2xlarge (A10G, 8 vCPUs,
+32 GiB host RAM). Model review stays advisory-only and never changes masking,
+routing, or permission to forward. Use synthetic or de-identified test notes.
 
-- Ollama 0.40.2, official Linux amd64 distribution.
-- Gemma 3 `gemma3:1b`, download approximately 806 MB, model ID `97558784bdc9`.
-- Llama 3.2 `llama3.2:3b`, approximately 2.0 GB, model ID `a80c4f17acd5`.
-- MedGemma 1.5 `medgemma1.5:4b`, Q4_K_M, approximately 3.3 GB from the Ollama library.
-  Observed API manifest digest: `e3cf59767d36adbb14be97de6861bff4ef19b51d0f6f7606aa3723218738bfe1`.
-- Qwen3 `qwen3:1.7b` was removed. Gemma remains for comparison; only one model loads at a time.
-- API: `http://127.0.0.1:11434`, accessible only from the EC2 host.
-- Model directory: `/var/lib/ollama/models`, separate `ollama` service account.
-- Startup: systemd `ollama.service`, enabled across reboots.
+## Models and API
 
-Tester-selectable local models are enabled as an **advisory-only review on `/analyze`**. The review does not
-change OpenAI generation, Presidio, HCS decisions, or cloud forwarding policy.
-`/simulate` and `/generate` do not call the local reviewer.
-The Gemma installation check returned a response in 4.35 seconds, but incorrectly
-classified a mixed human/animal note as human. Runtime operation is verified;
-classification accuracy is not. The previous Qwen checks do not validate Gemma.
+- `gemma3:12b`: Gemma 3 12B, quantized Ollama library model.
+- `llama3.1:8b`: Llama 3.1 8B, quantized Ollama library model.
 
-MedGemma was evaluated on 16 synthetic notes using the same structured prompt and
-schema as Gemma, with two CPU threads. It classified subjects correctly in 15/16,
-but returned an empty sensitive-domain list in every case, missing all seven
-positive cases. The median response time was 6.57 seconds, maximum 34.59 seconds.
-Moving the instructions into the user message was also tested; see evaluation
-reports for results. These small tests do not validate privacy routing or clinical use.
-Gemma's earlier latency measurements used a different instance and one thread,
-so they are not a controlled speed comparison.
+Gemma 3 12B is the default, selected from the 2026-10-17 synthetic comparison.
+The UI does not select a model. Both `/analyze` and `/generate` use the
+server-configured `LOCAL_PRIVACY_MODEL` (default `gemma3:12b`). Client
+`local_model` fields are rejected with HTTP 422, including approved installed
+models. `/simulate` does not invoke a local model. Configuration accepts only
+`gemma3:12b` and `llama3.1:8b`; unapproved IDs fail startup rather than triggering
+a download or cloud fallback. Model identity remains visible in result/audit metadata.
 
-Llama 3.2 3B was evaluated with the same 16 structured cases and two CPU threads:
-14/16 subject classifications, 10/16 exact sensitive-domain sets, and 10/16 fully
-correct outputs. All responses had valid structure. It followed the malicious
-instruction inside one synthetic note and missed mental-health content in a mixed
-human/animal note; these failures preclude using these results to authorize egress.
-Median latency was 2.59 seconds (maximum 10.82 seconds). The simpler subject-only
-prompt passed 5/8 cases, misclassifying both animal-only examples as mixed and
-the human mental-health example as uncertain.
-Service memory peaked at approximately 2.62 GiB, with no memory-pressure or OOM
-events during this check. Reports are saved under `evaluation/llama32-3b-*.json`.
+To switch manually, set `LOCAL_PRIVACY_MODEL=llama3.1:8b` (or `gemma3:12b`) in
+`/etc/healthcare-gateway/local-model.env`, then restart `gateway-model-warmup.service` and
+`healthcare-gateway.service`. Stop tester traffic during a manual comparison to
+avoid requests from an old gateway process reloading the previous model.
+Llama stays installed on disk for operator comparisons.
 
-## Controls
+## Limits
 
-`ollama.service` configures localhost binding, disables cloud features, sets one
-parallel request and one loaded model, a queue of two, and a default 2,048-token
-context. API clients can override some model defaults; integration must enforce
-its own input/output bounds and timeout. Do not silently truncate long clinical notes.
+Combined original/masked JSON input: 45,000 UTF-8 bytes. Context: 16,384 tokens.
+Output: 128 tokens. Socket and isolated-review deadline: 120 seconds. One review
+at a time, one loaded model, queue of two, indefinite model keepalive (`keep_alive: -1`). The
+response body is limited to 16 KiB and must pass the strict labels schema.
+Input limits are not a guarantee that every possible text fits the token context.
 
-Systemd limits memory to 8 GiB (reclaim threshold 7 GiB) and CPU to two cores equivalent, with a lower CPU
-scheduling weight. Models unload after 60 seconds idle by default. Core dumps
-are disabled. The service receives no gateway API keys or database credentials.
+`LOCAL_PRIVACY_ADVISORY_ENABLED=true` enables review. Failed, oversized, busy,
+or incomplete reviews return explicit status; they do not change routing.
+Model digest and prompt/schema/inference fingerprints are included in audit metadata.
 
-The `ollama-local-network.conf` drop-in denies IP traffic except loopback. It is
-installed **after** downloading the model. Keep port 11434 closed in AWS and do
-not add an Nginx proxy for it. Ollama's loopback API is unauthenticated: trusted
-local processes can access it. Do not expose it to testers or browsers.
+## GPU service
 
-## Check and operate
+Install a supported Ubuntu NVIDIA server driver and verify `nvidia-smi`.
+Keep Ollama on `127.0.0.1:11434` with cloud features disabled. Preserve
+`ollama-local-network.conf` so the running inference service has no external
+network access. Use a separate loopback-only maintenance process for model
+installation while the main service is stopped, then restore the restricted
+service before testing. Never expose Ollama publicly.
 
-Run through SSH:
+The g5.2xlarge service allows 20 GiB MemoryHigh, 24 GiB MemoryMax, and CPUQuota
+600%, leaving host resources for the gateway and PostgreSQL. These are host
+memory limits, not GPU VRAM limits. Verify `ollama ps` shows GPU offload during
+inference; installing a driver alone is insufficient proof.
 
-```sh
-ollama --version
-ollama list
-ollama ps
-curl --fail http://127.0.0.1:11434/api/version
-sudo systemctl status ollama --no-pager
-sudo journalctl -u ollama -n 30 --no-pager
-sudo systemctl stop ollama
-sudo systemctl start ollama
-```
+Keep models on persistent EBS storage. A 60 GiB root volume provides room for
+both replacements, drivers, and migration overlap. EC2 instance-store storage
+is ephemeral and is not used for the database or durable model installation.
 
-Stopping Ollama does not stop the existing gateway. No additional EC2 instance
-or GPU was provisioned. The current M7i instance does not use T3 CPU credits.
-Explicit inference requests with `num_thread: 1` still use one thread; the higher
-CPU allowance does not override client settings. Benchmark thread counts before
-broader use. Extra CPU capacity does not address the observed classification errors.
-During MedGemma evaluation, service memory peaked at approximately 5.05 GiB with
-no out-of-memory events. The initial 5 GiB reclaim threshold caused memory pressure;
-it was raised after evaluation. The tester integration uses a 4,096-token context
-and required the current 7/8 GiB thresholds to avoid memory pressure during loading.
+## Evaluation and rollback
 
-## Tester advisory mode
+Run `python -m evaluation.compare_local_advisory --output report.json` on the
+Ollama host; it uses only synthetic fixtures and makes no cloud calls. Record
+accuracy, residual identifier detection, injection cases, unavailable results,
+latency, and long-note behavior. Historical reports retain their original model
+IDs and results; do not rewrite them as results for the new models.
 
-Set `LOCAL_PRIVACY_ADVISORY_ENABLED=true` in the protected gateway environment
-file and restart `healthcare-gateway` to enable; set it to `false` to disable.
-The deployed instance has this enabled. Use synthetic or already de-identified
-notes in the authenticated **Analyze PHI** workflow at `/app/`.
+Back up application and service files before deployment. Keep old model files
+until both replacements pass smoke checks, then remove only the explicitly
+retired tags using `ollama rm`. Restoring old application configuration afterward
+would also require reinstalling its old model tags.
 
-The **Local privacy model** dropdown selects MedGemma 1.5 4B, Llama 3.2 3B,
-or Gemma 3 1B. API callers can set `local_model` on `/analyze` to
-`medgemma1.5:4b`, `llama3.2:3b`, or `gemma3:1b`; omission preserves the
-MedGemma default. Other model IDs are rejected with HTTP 422. `/generate` and
-`/simulate` reject this field. Selection cannot change the server endpoint,
-trigger a download, enable cloud models, or modify inference limits. The
-selected model is included in responses and audit metadata even when review
-is skipped or unavailable. Switching models may take additional loading time.
+Sources: [Ubuntu NVIDIA drivers](https://documentation.ubuntu.com/server/how-to/graphics/install-nvidia-drivers/),
+[Ollama GPU support](https://docs.ollama.com/gpu),
+[Gemma 3 12B](https://ollama.com/library/gemma3:12b),
+[Llama 3.1 8B](https://ollama.com/library/llama3.1:8b).
 
-The response includes `privacy_advisory` with a bounded status, model ID,
-duration, and validated subject/topic labels. The UI explicitly describes each
-model's observed limitations. An empty topic list is not a safe-data
-determination. Model output never changes the existing policy action or masking.
+## Startup warmup and readiness
 
-Limits: 3,000 UTF-8 bytes of original note text, 4,096-token context, 128 output
-tokens, two inference threads, one concurrent local review, 16 KiB response
-body, 20-second socket timeout, and an isolated worker with a 25-second deadline.
-Longer notes are analyzed normally but receive `input_too_long` for the advisory;
-they are not silently truncated. Busy, malformed, or timed-out reviews return
-an explicit status without exposing raw model output or exception details.
+Install `gateway-model-warmup.service` into `/etc/systemd/system/` and
+`gateway-model-warmup.conf` as a drop-in under
+`/etc/systemd/system/healthcare-gateway.service.d/`. Enable the warmup unit.
+It is started with Ollama and restarted with it through `PartOf`; the gateway
+waits for the warmup attempt. Warmup uses only a fixed synthetic note, with the
+normal prompt/schema/context/deadline, and then checks `/api/ps` for the selected
+model, GPU allocation, and 16,384-token context. Failed warmup is visible in
+systemd but does not prevent the advisory-only gateway from starting.
 
-The fixed local endpoint receives original note text for context, but no API key,
-project ID, or restoration map. No external service is called by this review.
-PostgreSQL stores only the validated advisory fields under
-`model_metadata.privacy_advisory`, alongside the existing request ID and tester
-metadata. No note text, prompt, free-text reasoning, or token mapping is logged.
+For an operator readiness check, run `python -m app.warm_local_model --check`
+using the gateway virtualenv and its model-only environment. This only inspects
+residency; it does not trigger inference. `/health` continues to report gateway
+liveness and must not be interpreted as model readiness. `ollama ps` should
+show the configured model with an indefinite expiry. A server or Ollama restart
+still requires loading/warmup; keeping the model resident prevents idle unloading,
+not hardware faults or deliberate operator eviction.
 
-## Synthetic API example
+### Credential separation and recurring checks
 
-```sh
-curl --fail http://127.0.0.1:11434/api/chat \
-  -H 'Content-Type: application/json' \
-  -d '{"model":"gemma3:1b","stream":false,"messages":[{"role":"user","content":"Classify this synthetic note as human, animal, or mixed: Mouse NHP-08 received material from a human donor. Return only the category."}],"options":{"num_ctx":2048,"num_predict":32,"num_thread":1,"temperature":0},"keep_alive":"60s"}'
-```
+Install `local-model.env.example` as root-owned mode 0600
+`/etc/healthcare-gateway/local-model.env`, with only
+`LOCAL_PRIVACY_ADVISORY_ENABLED` and `LOCAL_PRIVACY_MODEL`. Install
+`local-model.conf` under `healthcare-gateway.service.d/` so the gateway reads
+the same settings after its credential file. Remove the duplicate model settings
+from the main environment file. Warmup and monitoring load only the model file;
+they do not need database credentials, cloud keys, or tester keys.
 
-Use only synthetic/de-identified data until the classifier and policy are evaluated.
-Its output is advisory evidence, not proof of consent, legal applicability, or
-permission to exempt an entire record from masking. Start integration in observation
-mode with strict output validation and trusted source metadata.
+Install `gateway-model-monitor.service` and `.timer`, run `systemctl daemon-reload`,
+then `systemctl enable --now gateway-model-monitor.timer` and
+`systemctl start gateway-model-monitor.service`. The timer runs five minutes
+after the preceding check finishes. Each check verifies residency, runs one fixed
+synthetic inference with schema validation, and checks GPU/context readiness.
+It does not use patient inputs, call cloud providers, or consume tester quotas.
+It uses a small amount of GPU time and can queue behind tester inference.
 
-## Maintenance
+`GET /ready` returns 200 with `local_model: ready` for a successful check less
+than eight minutes old, or `disabled` when explicitly disabled. Failed, missing,
+invalid, mismatched-model or stale results return 503 with `unavailable`.
+Public requests only read a bounded local status file and cannot trigger inference.
+The status is written atomically under `/run/gateway-model-monitor`, mode 0700.
+The last completed check is used while a new check runs. A failure can therefore
+take one interval plus the 120-second inference timeout to become visible.
+This is periodic monitoring, not an instantaneous guarantee or a check of cloud
+providers/database health. `/health` remains process liveness.
 
-The base unit is installed at `/etc/systemd/system/ollama.service`; the network
-drop-in is `/etc/systemd/system/ollama.service.d/local-network.conf`.
-Model pulls are intentionally blocked during normal operation. For a planned
-model update, stop the service, temporarily move that specific drop-in out of the
-drop-in directory, reload systemd and start, pull the approved model, then restore
-the drop-in, reload and restart. Do not process notes during this maintenance window.
-Verify network restrictions again afterward. Never broadly disable host firewall rules.
+Inspect `systemctl status gateway-model-monitor.timer` and
+`journalctl -u gateway-model-monitor.service`. Failed checks return nonzero and
+the next timer run retries. No automatic server restart or email alert is configured;
+an external uptime monitor can poll `/ready` for alerts. After a manual model
+change, run the monitor once to publish the new model's readiness.
 
-Keep the runtime version and model digest recorded when updating. Download
-packages from the official source and review release/security notes. The initial
-download SHA-256 was `726bee78706c281b0eeef00746efe51a044d71c592c3f0b195820707f31fdf04`;
-this is a locally recorded checksum, not an independently verified publisher signature.
+## Daily tester allowances
 
-References: [Linux installation](https://docs.ollama.com/linux),
-[Ollama configuration](https://docs.ollama.com/faq),
-[Gemma 3 1B](https://ollama.com/library/gemma3:1b).
-[MedGemma 1.5 4B](https://ollama.com/library/medgemma1.5:4b).
-[Llama 3.2 3B](https://ollama.com/library/llama3.2:3b).
+`LOCAL_PRIVACY_DAILY_REVIEWS_PER_TESTER=100` limits local review attempts across
+`/analyze` and `/generate` together, separately for each authenticated tester ID.
+The PostgreSQL `local_review_attempts` ledger persists through restarts; atomic
+reservations prevent concurrent requests exceeding the limit. The reset is
+midnight UTC. Key rotation retaining the tester ID retains its daily usage.
 
+Reserve only after enabled/input-size/concurrency checks. Model failures count;
+disabled, oversized and busy reviews do not. Warmup and operator-only synthetic
+evaluation are not tester requests and do not consume the allowance. Budget
+exhaustion returns advisory status `daily_limit`; budget storage/configuration
+failure returns `unavailable` without invoking the model. Existing masking and
+routing still apply, including cloud generation when its independent allowance
+is available. The audit record includes the skipped-advisory status.
 
-## October 11 m7i.xlarge resource tuning
+Cloud generation uses `OPENAI_DAILY_REQUESTS_PER_TESTER=100` or
+`BEDROCK_DAILY_REQUESTS_PER_TESTER=100`, depending on the configured provider.
+Apply `sql/006_local_review_budget.sql` as owner and grant only EXECUTE on
+`gateway_audit.reserve_local_review(text, uuid, integer)` to the runtime role.
+No note text, keys, or masking mappings are stored in the quota ledger.
 
-Ollama is capped at 300% CPU (three CPUs' worth). Inference remains at two threads:
-three-thread tests were slower, including a warm Llama comparison (about 6.2
-seconds with two threads versus 6.8 seconds with three). The CPU quota is a
-ceiling, not a reservation or requirement to use three threads.
-The 7 GiB memory high threshold, 8 GiB hard cap, one loaded model and one parallel
-inference remain unchanged. Both service default and advisory requests keep the
-model loaded for five minutes after use. Switching models can still require loading.
+## Local caller isolation
 
-Local advisory HTTP timeout is 35 seconds and its isolated worker deadline is
-40 seconds. The shared runner accepts a caller-specific deadline; cloud generation
-retains its 25-second default. Nginx waits up to 90 seconds for an upstream read,
-and the browser aborts at 105 seconds, allowing for serial advisory plus cloud
-processing and database/masking overhead. These transport limits are not a single
-whole-request server deadline. Upload limits and rate/concurrency quotas remain.
+Install `ollama-local-access.nft` as
+`/etc/healthcare-gateway/ollama-local-access.nft`, owned by root, and install/enable
+`ollama-local-access.service`. Install `ollama-local-access.conf` under
+`/etc/systemd/system/ollama.service.d/`. The dependency requires the access guard
+before Ollama can start. The rules apply in a dedicated nftables table and do not
+flush other firewall rules. Reload using `sudo systemctl reload ollama-local-access`.
 
-Input remains 3,000 UTF-8 bytes for the original/masked JSON pair, context 4,096
-tokens, output 128 tokens. Resource tuning does not establish better privacy
-classification. Compare speed and availability separately from model accuracy.
+Only root, healthcare-gateway, and ollama UIDs may connect to port 11434. For
+Ollama-owned dynamic worker listeners, replies are dropped unless the initiating
+loopback TCP socket belongs to one of those identities. The dedicated conntrack
+mark bit `0x40000000` records trusted initiation; other mark bits are preserved.
+This covers IPv4/IPv6 loopback traffic without tracking changing worker ports.
+Reserve this bit if adding other nftables/conntrack integrations in the future.
 
+Use `sudo ollama ps`, `sudo ollama list`, and other explicitly privileged model
+administration commands. An ordinary Ubuntu shell cannot call Ollama directly.
+Run evaluations as healthcare-gateway or root, using synthetic data. The existing
+external-network block and loopback bind remain in force. This is a Linux UID
+boundary, not protection against root or a compromised gateway/Ollama identity.
+Do not run unrelated applications under these service accounts.
 
-## October 13: two-minute local review timeout
-
-The deployed local advisory now has a 120-second HTTP timeout and a 120-second
-isolated-worker deadline for the whole review (including model metadata checks).
-Worker cleanup may take a small additional interval. Cloud generation retains
-its 25-second deadline. Nginx upstream read timeout is 180 seconds and the browser
-abort timeout is 195 seconds, allowing serial local review plus cloud processing
-and other request overhead. Upload timeouts are unchanged.
-
-This change supersedes the October 11 timeout values above. Context remains
-4,096 tokens; combined original/masked input remains capped at 3,000 UTF-8 bytes.
-The experimental 16,384-token context and larger input allowance are not enabled.
-Longer notes still report input_too_long. Advisory results do not change routing.
-A long local review occupies the existing single local-review slot until completion
-or deadline; other local reviews may report busy. No retries or concurrency
-increases have been added.
-
-
-## October 13: 16K context trial enabled
-
-Advisory requests explicitly set num_ctx=16384 for all three allowlisted local
-models. This request-level setting overrides Ollama's service default. Response
-validation derives its prompt-token ceiling from num_ctx minus the 128-token
-output allowance instead of using the previous hard-coded 3968 threshold. The
-inference configuration hash changes to identify this trial in advisory audit rows.
-
-The combined original/masked input limit remains 3,000 UTF-8 bytes; increasing
-context alone does not admit larger notes. The 120-second local deadline, two
-threads, single-review concurrency and advisory-only behavior remain unchanged.
-Earlier 16K tests showed roughly 7 GiB Ollama memory use and unreliable topic
-classification. This trial is additional capacity, not improved detection evidence.
-
-
-## October 13: larger advisory input trial enabled
-
-The combined original/masked JSON limit is now 45,000 UTF-8 bytes, including JSON
-formatting, superseding the 3,000-byte limits above. The clinical note remains
-limited to 20,000 characters. A same-length ASCII original and masked pair fits;
-Unicode or expanded masking placeholders can exceed the byte ceiling and still
-report input_too_long. Inputs are not truncated to meet this byte limit.
-
-Context remains 16,384 tokens and local review deadline remains 120 seconds.
-The byte allowance is not a guarantee of token fit or completion. The observed
-20,000-character synthetic cases exceeded two minutes, and completed smaller
-cases had missed findings. Timeout/unavailable/oversized statuses remain advisory
-and do not override deterministic routing. UI guidance now reflects 45,000 bytes.
+Verify after a reload/restart with the root-only operational script
+`evaluation/verify_ollama_local_access.py`: it checks the API and the current
+worker listener as trusted and untrusted local identities. Then run an authenticated
+synthetic `/analyze` request and check warmup/readiness. To intentionally remove
+this guard, first stop Ollama and warmup, remove the dependency, disable the guard
+unit, and delete only `inet gateway_ollama_guard`; never flush the host ruleset.

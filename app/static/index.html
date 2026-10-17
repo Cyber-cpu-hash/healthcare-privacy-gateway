@@ -39,7 +39,7 @@
             <div class="workflow-block">
             <fieldset class="mode-fieldset"><legend>Choose a workflow</legend><div class="mode-switch"><label><input type="radio" name="mode" value="analyze" checked><span>Analyze PHI</span></label><label><input type="radio" name="mode" value="simulate"><span>Simulate round trip</span></label><label><input type="radio" name="mode" value="generate"><span>Cloud summary</span></label></div></fieldset>
             <p id="mode-help" class="mode-help">Inspect masking and compare advisory labels from a local model.</p>
-            <div id="local-model-options"><label for="local-model">Local privacy model</label><select id="local-model" aria-describedby="local-model-help"><option value="llama3.2:3b" selected>Llama 3.2 3B</option><option value="medgemma1.5:4b">MedGemma 1.5 4B</option><option value="gemma3:1b">Gemma 3 1B</option></select><p id="local-model-help" class="field-hint">Advisory only · Combined input limit: 45,000 UTF-8 bytes.</p></div>
+            <p class="field-hint">Local privacy review is advisory only.</p>
             </div>
             <div class="note-block">
             <div class="examples-card">

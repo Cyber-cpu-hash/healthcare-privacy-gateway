@@ -4,7 +4,7 @@ from app.text_security import validate_note_characters
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from typing import List, Literal
 from uuid import UUID
-from app.privacy_advisor import PrivacyAdvisory, LocalModel, MODEL
+from app.privacy_advisor import PrivacyAdvisory
 from app.policy_engine import PolicyDecision
 
 
@@ -30,7 +30,7 @@ class ClinicalRequest(BaseModel):
 
 
 class AnalysisRequest(ClinicalRequest):
-    local_model: LocalModel = MODEL
+    pass
 
 
 class GenerationRequest(ClinicalRequest):

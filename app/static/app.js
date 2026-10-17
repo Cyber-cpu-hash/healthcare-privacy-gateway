@@ -9,7 +9,7 @@ const workflowLabel = workflow => ({analyze: 'Analysis', simulate: 'Simulation',
 const submitLabel = () => ({analyze: 'Analyze note →', simulate: 'Simulate round trip →', generate: 'Generate summary →'}[mode()]);
 
 const mode = () => form.elements.mode.value;
-const localModels = {'medgemma1.5:4b': 'MedGemma 1.5 4B', 'llama3.2:3b': 'Llama 3.2 3B', 'gemma3:1b': 'Gemma 3 1B'};
+const localModels = {'gemma3:12b': 'Gemma 3 12B', 'llama3.1:8b': 'Llama 3.1 8B'};
 const examples = {
   identifiers: {text: 'Patient John Smith can be reached at 408-555-1234. His email is john.smith@example.com. His medical record number is MRN-123324 and his date of birth is 1900-01-01. He attended a routine follow-up visit.', expected: 'Human; no tested sensitive topics. Check masking of the synthetic identifiers.'},
   routine: {text: 'Patient Jane Example has hypertension. Blood pressure is 130/80.', expected: 'Human; no tested sensitive topics.'},
@@ -168,7 +168,6 @@ function counter() {
   $('note-count').classList.toggle('over-limit', count > 20000);
 }
 function updateMode() {
-  $('local-model-options').hidden = mode() !== 'analyze';
   $('simulation-options').hidden = mode() !== 'simulate';
   $('mode-help').textContent = {simulate: 'Test masking and local token restoration. No cloud LLM is called.', analyze: 'Inspect masking and compare advisory labels from a local model.', generate: 'Generate a cloud summary from the policy-approved masked note.'}[mode()];
   $('submit').textContent = submitLabel();
@@ -259,6 +258,7 @@ function render(data, workflow, elapsed, requestId) {
     if (advisory && advisory.status !== 'disabled') {
       const statuses = {
         input_too_long: 'Not run: the local review accepts up to 45,000 UTF-8 bytes including both versions and formatting. The original and masked text together exceed the review limit; neither was truncated.',
+        daily_limit: 'Not run: your daily local-review allowance is used up. It resets at midnight UTC. Masking and policy results are shown above.',
         busy: 'Not run: the local reviewer is busy. Existing analysis is shown above.',
         unavailable: 'No usable local review was returned. Existing analysis is shown above.'
       };
@@ -285,11 +285,6 @@ form.addEventListener('submit', async event => {
   if (!note.trim() || length(note) > 20000) { showError('Enter a nonblank note of up to 20,000 characters.'); $('note').focus(); return; }
   if (project && !/^[A-Za-z0-9_-]{1,64}$/.test(project)) { showError('Project IDs allow 1–64 letters, numbers, hyphens, and underscores.'); $('project').focus(); return; }
   const payload = {text: note};
-  if (workflow === 'analyze') {
-    const selectedModel = $('local-model').value;
-    if (!Object.hasOwn(localModels, selectedModel)) { showError('Choose an available local privacy model.'); return; }
-    payload.local_model = selectedModel;
-  }
   if (project) payload.research_project = project;
   if (workflow === 'generate') {
     const signature = JSON.stringify(payload);
@@ -351,7 +346,6 @@ form.addEventListener('submit', async event => {
   }
 });
 form.querySelectorAll('input[name="mode"]').forEach(element => element.addEventListener('change', updateMode));
-$('local-model').addEventListener('change', clearResult);
 ['note', 'project', 'simulated-response'].forEach(id => $(id).addEventListener('input', () => { generationAttempt = null; counter(); clearResult(); }));
 $('api-key').addEventListener('input', () => { resetKeyVerification(); generationAttempt = null; clearResult(); });
 $('toggle-key').addEventListener('click', () => {

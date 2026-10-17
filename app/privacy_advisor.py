@@ -11,9 +11,18 @@ from pydantic import BaseModel, ConfigDict, Field
 from typing import Literal
 from app.bedrock import run_worker
 
-MODEL = 'llama3.2:3b'
-LocalModel = Literal['medgemma1.5:4b', 'llama3.2:3b', 'gemma3:1b']
-ALLOWED_MODELS = {'medgemma1.5:4b', 'llama3.2:3b', 'gemma3:1b'}
+LocalModel = Literal['gemma3:12b', 'llama3.1:8b']
+ALLOWED_MODELS = {'gemma3:12b', 'llama3.1:8b'}
+
+
+def configured_model():
+    model = os.environ.get('LOCAL_PRIVACY_MODEL', 'gemma3:12b')
+    if model not in ALLOWED_MODELS:
+        raise ValueError('Unsupported LOCAL_PRIVACY_MODEL configuration')
+    return model
+
+
+MODEL = configured_model()
 MAX_INPUT_BYTES = 45000
 MAX_RESPONSE_BYTES = 16384
 HTTP_TIMEOUT_SECONDS = 120
@@ -37,7 +46,7 @@ class PrivacyAdvisory(BaseModel):
     model_config = ConfigDict(extra='forbid')
     mode: Literal['advisory'] = 'advisory'
     model_id: LocalModel = MODEL
-    status: Literal['complete', 'disabled', 'input_too_long', 'busy', 'unavailable']
+    status: Literal['complete', 'disabled', 'input_too_long', 'busy', 'unavailable', 'daily_limit']
     labels: Labels | None = None
     duration_ms: int = 0
     prompt_version: str = Field(default_factory=lambda: fingerprint(PROMPT))
@@ -91,7 +100,7 @@ def invoke(text, model=MODEL):
                'messages': [{'role': 'system', 'content': PROMPT},
                             {'role': 'user', 'content': json.dumps(text, ensure_ascii=False)}],
                'options': INFERENCE_OPTIONS,
-               'keep_alive': '5m'}
+               'keep_alive': -1}
     connection = http.client.HTTPConnection('127.0.0.1', 11434, timeout=HTTP_TIMEOUT_SECONDS)
     try:
         connection.request('POST', '/api/chat', body=json.dumps(payload).encode(),
@@ -131,7 +140,7 @@ def _worker(connection, payload):
         connection.close()
 
 
-def review(original, masked, model=MODEL):
+def review(original, masked, model=MODEL, *, reserve=None):
     text = {'original': original, 'masked': masked}
     if model not in ALLOWED_MODELS:
         raise ValueError('Unsupported local model')
@@ -145,6 +154,11 @@ def review(original, masked, model=MODEL):
         return PrivacyAdvisory(model_id=model, status='busy')
     started = perf_counter()
     try:
+        if reserve is not None:
+            reservation = reserve()
+            if reservation != 'reserved':
+                return PrivacyAdvisory(model_id=model,
+                    status='daily_limit' if reservation == 'budget' else 'unavailable')
         # Local advisory gets its own deadline; cloud-provider deadlines remain unchanged.
         result = run_worker({'text': text, 'model': model}, _worker,
                             deadline_seconds=REVIEW_DEADLINE_SECONDS)

@@ -51,6 +51,7 @@ class AdvisorTests(unittest.TestCase):
         factory.assert_called_once_with('127.0.0.1', 11434, timeout=120)
         self.assertEqual(connection.request.call_args.args[:2], ('POST', '/api/chat'))
         self.assertEqual(connection.getresponse.return_value.read.call_args.args, (16385,))
+        self.assertEqual(json.loads(connection.request.call_args.kwargs['body'])['keep_alive'], -1)
         connection.close.assert_called_once()
         return result
 
@@ -93,7 +94,7 @@ class AdvisorTests(unittest.TestCase):
             self.assertEqual(response.privacy_advisory.mode, 'advisory')
 
     def test_only_approved_models_accepted(self):
-        for model in ['https://attacker.example/model', 'other:cloud', '../model', '']:
+        for model in ['https://attacker.example/model', 'other:cloud', '../model', '', 'llama3.2:3b', 'medgemma1.5:4b', 'gemma3:1b']:
             with self.subTest(model=model), self.assertRaises(ValueError):
                 AnalysisRequest(text='note', local_model=model)
             with patch.object(advisor, 'run_worker') as worker:
@@ -112,15 +113,23 @@ class AdvisorTests(unittest.TestCase):
                 self.assertEqual(worker.call_args.kwargs, {'deadline_seconds': 120})
                 self.assertEqual(worker.call_args.args[0], {'text': {'original': 'note', 'masked': 'note'}, 'model': model})
                 self.assertEqual(advisor.review('x' * (advisor.MAX_INPUT_BYTES + 1), 'note', model).model_id, model)
-            request = SimpleNamespace(state=SimpleNamespace())
-            with patch('app.main.detect_phi', return_value=[]), patch('app.main.review_privacy', return_value=result) as reviewer:
-                response = analyze_request(AnalysisRequest(text='note', local_model=model), request)
-            reviewer.assert_called_once_with('note', 'note', model)
-            self.assertEqual(request.state.privacy_advisory['model_id'], model)
-            self.assertEqual(response.policy_action, 'ALLOW')
+    def test_backend_selection_and_client_override_rejection(self):
+        for model in advisor.ALLOWED_MODELS:
+            with patch.dict(os.environ, {'LOCAL_PRIVACY_MODEL': model}):
+                self.assertEqual(advisor.configured_model(), model)
+            with self.assertRaises(ValueError):
+                AnalysisRequest(text='note', local_model=model)
+        with patch.dict(os.environ, {'LOCAL_PRIVACY_MODEL': 'unapproved:cloud'}):
+            with self.assertRaises(ValueError):
+                advisor.configured_model()
+        request = SimpleNamespace(state=SimpleNamespace())
+        result = advisor.PrivacyAdvisory(status='disabled')
+        with patch('app.main.detect_phi', return_value=[]), patch('app.main.review_privacy', return_value=result) as reviewer:
+            analyze_request(AnalysisRequest(text='note'), request)
+        reviewer.assert_called_once_with('note', 'note', request)
 
     def test_default_and_version_metadata(self):
-        self.assertEqual(AnalysisRequest(text='note').local_model, advisor.MODEL)
+        self.assertNotIn('local_model', AnalysisRequest.model_fields)
         result = advisor.PrivacyAdvisory(status='disabled')
         self.assertEqual(result.prompt_version, advisor.fingerprint(advisor.PROMPT))
         self.assertEqual(result.schema_version, advisor.fingerprint(advisor.Labels.model_json_schema()))

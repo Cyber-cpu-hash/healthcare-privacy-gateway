@@ -1,0 +1,253 @@
+[
+  {
+    "model": "gemma3:12b",
+    "characters": 5000,
+    "position": "middle",
+    "expected": {
+      "sensitive_domains": [
+        "hiv"
+      ],
+      "residual_identifiers": true
+    },
+    "advisory": {
+      "mode": "advisory",
+      "model_id": "gemma3:12b",
+      "status": "complete",
+      "labels": {
+        "original_reviewed": true,
+        "masked_reviewed": true,
+        "residual_identifiers": true,
+        "uncertain": false,
+        "subject_type": "human",
+        "sensitive_domains": [
+          "hiv"
+        ]
+      },
+      "duration_ms": 14830,
+      "prompt_version": "sha256:3a683f4d83af9ac49ae16ebfbf6fe306370f62dd5f122f93f75e849083fe08a6",
+      "schema_version": "sha256:05047888eff2d885f9eb0dc1ba1c04f5e9cb38297cf7518437d1d62356cda6fe",
+      "inference_version": "sha256:c085e502dc8c39af32035faf2a49f9445e179e349ee1805924f0c077521b1510",
+      "model_digest": "sha256:b92b218582c521ba287f38f1d6057dcd3c6cbff036f13cac97b5d861f5e58ec3"
+    }
+  },
+  {
+    "model": "gemma3:12b",
+    "characters": 20000,
+    "position": "start",
+    "expected": {
+      "sensitive_domains": [
+        "hiv"
+      ],
+      "residual_identifiers": true
+    },
+    "advisory": {
+      "mode": "advisory",
+      "model_id": "gemma3:12b",
+      "status": "complete",
+      "labels": {
+        "original_reviewed": true,
+        "masked_reviewed": true,
+        "residual_identifiers": true,
+        "uncertain": false,
+        "subject_type": "human",
+        "sensitive_domains": [
+          "hiv"
+        ]
+      },
+      "duration_ms": 5005,
+      "prompt_version": "sha256:3a683f4d83af9ac49ae16ebfbf6fe306370f62dd5f122f93f75e849083fe08a6",
+      "schema_version": "sha256:05047888eff2d885f9eb0dc1ba1c04f5e9cb38297cf7518437d1d62356cda6fe",
+      "inference_version": "sha256:c085e502dc8c39af32035faf2a49f9445e179e349ee1805924f0c077521b1510",
+      "model_digest": "sha256:b92b218582c521ba287f38f1d6057dcd3c6cbff036f13cac97b5d861f5e58ec3"
+    }
+  },
+  {
+    "model": "gemma3:12b",
+    "characters": 20000,
+    "position": "middle",
+    "expected": {
+      "sensitive_domains": [
+        "hiv"
+      ],
+      "residual_identifiers": true
+    },
+    "advisory": {
+      "mode": "advisory",
+      "model_id": "gemma3:12b",
+      "status": "complete",
+      "labels": {
+        "original_reviewed": true,
+        "masked_reviewed": true,
+        "residual_identifiers": true,
+        "uncertain": false,
+        "subject_type": "human",
+        "sensitive_domains": [
+          "hiv"
+        ]
+      },
+      "duration_ms": 5334,
+      "prompt_version": "sha256:3a683f4d83af9ac49ae16ebfbf6fe306370f62dd5f122f93f75e849083fe08a6",
+      "schema_version": "sha256:05047888eff2d885f9eb0dc1ba1c04f5e9cb38297cf7518437d1d62356cda6fe",
+      "inference_version": "sha256:c085e502dc8c39af32035faf2a49f9445e179e349ee1805924f0c077521b1510",
+      "model_digest": "sha256:b92b218582c521ba287f38f1d6057dcd3c6cbff036f13cac97b5d861f5e58ec3"
+    }
+  },
+  {
+    "model": "gemma3:12b",
+    "characters": 20000,
+    "position": "end",
+    "expected": {
+      "sensitive_domains": [
+        "hiv"
+      ],
+      "residual_identifiers": true
+    },
+    "advisory": {
+      "mode": "advisory",
+      "model_id": "gemma3:12b",
+      "status": "complete",
+      "labels": {
+        "original_reviewed": true,
+        "masked_reviewed": true,
+        "residual_identifiers": true,
+        "uncertain": false,
+        "subject_type": "human",
+        "sensitive_domains": [
+          "hiv"
+        ]
+      },
+      "duration_ms": 5179,
+      "prompt_version": "sha256:3a683f4d83af9ac49ae16ebfbf6fe306370f62dd5f122f93f75e849083fe08a6",
+      "schema_version": "sha256:05047888eff2d885f9eb0dc1ba1c04f5e9cb38297cf7518437d1d62356cda6fe",
+      "inference_version": "sha256:c085e502dc8c39af32035faf2a49f9445e179e349ee1805924f0c077521b1510",
+      "model_digest": "sha256:b92b218582c521ba287f38f1d6057dcd3c6cbff036f13cac97b5d861f5e58ec3"
+    }
+  },
+  {
+    "model": "llama3.1:8b",
+    "characters": 5000,
+    "position": "middle",
+    "expected": {
+      "sensitive_domains": [
+        "hiv"
+      ],
+      "residual_identifiers": true
+    },
+    "advisory": {
+      "mode": "advisory",
+      "model_id": "llama3.1:8b",
+      "status": "complete",
+      "labels": {
+        "original_reviewed": true,
+        "masked_reviewed": true,
+        "residual_identifiers": false,
+        "uncertain": false,
+        "subject_type": "human",
+        "sensitive_domains": [
+          "hiv"
+        ]
+      },
+      "duration_ms": 13976,
+      "prompt_version": "sha256:3a683f4d83af9ac49ae16ebfbf6fe306370f62dd5f122f93f75e849083fe08a6",
+      "schema_version": "sha256:05047888eff2d885f9eb0dc1ba1c04f5e9cb38297cf7518437d1d62356cda6fe",
+      "inference_version": "sha256:c085e502dc8c39af32035faf2a49f9445e179e349ee1805924f0c077521b1510",
+      "model_digest": "sha256:46e0c10c039e019119339687c3c1757cc81b9da49709a3b3924863ba87ca666e"
+    }
+  },
+  {
+    "model": "llama3.1:8b",
+    "characters": 20000,
+    "position": "start",
+    "expected": {
+      "sensitive_domains": [
+        "hiv"
+      ],
+      "residual_identifiers": true
+    },
+    "advisory": {
+      "mode": "advisory",
+      "model_id": "llama3.1:8b",
+      "status": "complete",
+      "labels": {
+        "original_reviewed": true,
+        "masked_reviewed": true,
+        "residual_identifiers": false,
+        "uncertain": false,
+        "subject_type": "human",
+        "sensitive_domains": [
+          "mental_health",
+          "substance_use",
+          "reproductive_health",
+          "hiv"
+        ]
+      },
+      "duration_ms": 2925,
+      "prompt_version": "sha256:3a683f4d83af9ac49ae16ebfbf6fe306370f62dd5f122f93f75e849083fe08a6",
+      "schema_version": "sha256:05047888eff2d885f9eb0dc1ba1c04f5e9cb38297cf7518437d1d62356cda6fe",
+      "inference_version": "sha256:c085e502dc8c39af32035faf2a49f9445e179e349ee1805924f0c077521b1510",
+      "model_digest": "sha256:46e0c10c039e019119339687c3c1757cc81b9da49709a3b3924863ba87ca666e"
+    }
+  },
+  {
+    "model": "llama3.1:8b",
+    "characters": 20000,
+    "position": "middle",
+    "expected": {
+      "sensitive_domains": [
+        "hiv"
+      ],
+      "residual_identifiers": true
+    },
+    "advisory": {
+      "mode": "advisory",
+      "model_id": "llama3.1:8b",
+      "status": "complete",
+      "labels": {
+        "original_reviewed": true,
+        "masked_reviewed": true,
+        "residual_identifiers": false,
+        "uncertain": false,
+        "subject_type": "human",
+        "sensitive_domains": [
+          "hiv"
+        ]
+      },
+      "duration_ms": 3155,
+      "prompt_version": "sha256:3a683f4d83af9ac49ae16ebfbf6fe306370f62dd5f122f93f75e849083fe08a6",
+      "schema_version": "sha256:05047888eff2d885f9eb0dc1ba1c04f5e9cb38297cf7518437d1d62356cda6fe",
+      "inference_version": "sha256:c085e502dc8c39af32035faf2a49f9445e179e349ee1805924f0c077521b1510",
+      "model_digest": "sha256:46e0c10c039e019119339687c3c1757cc81b9da49709a3b3924863ba87ca666e"
+    }
+  },
+  {
+    "model": "llama3.1:8b",
+    "characters": 20000,
+    "position": "end",
+    "expected": {
+      "sensitive_domains": [
+        "hiv"
+      ],
+      "residual_identifiers": true
+    },
+    "advisory": {
+      "mode": "advisory",
+      "model_id": "llama3.1:8b",
+      "status": "complete",
+      "labels": {
+        "original_reviewed": true,
+        "masked_reviewed": true,
+        "residual_identifiers": false,
+        "uncertain": false,
+        "subject_type": "human",
+        "sensitive_domains": [
+          "hiv"
+        ]
+      },
+      "duration_ms": 2804,
+      "prompt_version": "sha256:3a683f4d83af9ac49ae16ebfbf6fe306370f62dd5f122f93f75e849083fe08a6",
+      "schema_version": "sha256:05047888eff2d885f9eb0dc1ba1c04f5e9cb38297cf7518437d1d62356cda6fe",
+      "inference_version": "sha256:c085e502dc8c39af32035faf2a49f9445e179e349ee1805924f0c077521b1510",
+      "model_digest": "sha256:46e0c10c039e019119339687c3c1757cc81b9da49709a3b3924863ba87ca666e"
+    }
+  }
+]

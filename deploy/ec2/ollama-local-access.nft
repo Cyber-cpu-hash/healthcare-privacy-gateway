@@ -1,0 +1,11 @@
+# Dedicated table: never flush unrelated host firewall rules.
+add table inet gateway_ollama_guard
+flush table inet gateway_ollama_guard
+add chain inet gateway_ollama_guard output { type filter hook output priority -5; policy accept; }
+# Mark connections initiated by the trusted service identities. Preserve other mark bits.
+add rule inet gateway_ollama_guard output oifname "lo" meta l4proto tcp ct direction original meta skuid { 0, "healthcare-gateway", "ollama" } ct mark set ct mark | 0x40000000
+# Deny direct access to Ollama's API, including administration endpoints.
+add rule inet gateway_ollama_guard output oifname "lo" tcp dport 11434 meta skuid != { 0, "healthcare-gateway", "ollama" } counter reject with tcp reset
+# Also deny replies from Ollama-owned dynamic worker listeners to untrusted clients.
+# This prevents bypass through a llama-server port that changes on model reload.
+add rule inet gateway_ollama_guard output oifname "lo" meta l4proto tcp ct direction reply meta skuid "ollama" ct mark & 0x40000000 == 0 counter drop

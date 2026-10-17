@@ -1,0 +1,3 @@
+
+# nftables rejects CRLF input; preserve Linux line endings.
+*.nft text eol=lf

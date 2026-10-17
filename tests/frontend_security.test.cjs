@@ -2,23 +2,18 @@ const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const fs = require('node:fs');
-test('selected local model is sent only on analyze and stale results clear', async () => {
+test('browser requests do not select a local model', async () => {
   const s = setup();
   s.element('api-key').value = 'k'.repeat(32);
   s.element('note').value = 'Synthetic note';
-  s.element('local-model').value = 'llama3.2:3b';
-  let pending = s.fire('request-form', 'submit', {preventDefault(){}});
-  s.finish({ok:false,status:503,headers:{get(){return null;}}});
-  await pending;
-  assert.equal(JSON.parse(s.calls[0].options.body).local_model, 'llama3.2:3b');
-  s.element('raw-json').textContent = 'old result';
-  s.fire('local-model', 'change');
-  assert.equal(s.element('raw-json').textContent, '');
-  s.element('request-form').elements.mode.value = 'simulate';
-  pending = s.fire('request-form', 'submit', {preventDefault(){}});
-  s.finish({ok:false,status:503,headers:{get(){return null;}}});
-  await pending;
-  assert.equal(Object.hasOwn(JSON.parse(s.calls[1].options.body), 'local_model'), false);
+  for (const workflow of ['analyze', 'simulate', 'generate']) {
+    s.element('request-form').elements.mode.value = workflow;
+    const pending = s.fire('request-form', 'submit', {preventDefault(){}});
+    s.finish({ok:false,status:503,headers:{get(){return null;}}});
+    await pending;
+    assert.equal(Object.hasOwn(JSON.parse(s.calls.at(-1).options.body), 'local_model'), false);
+  }
+  assert.equal(fs.readFileSync('app/static/index.html', 'utf8').includes('id="local-model"'), false);
 });
 function setup() {
   const elements = new Map();
@@ -27,7 +22,7 @@ function setup() {
   let now = 0;
   const element = id => {
     if (!elements.has(id)) elements.set(id, {
-      value: id === 'local-model' ? 'medgemma1.5:4b' : id === 'synthetic-example' ? 'identifiers' : '', textContent: '', hidden: false, type: id === 'api-key' ? 'password' : 'text',
+      value: id === 'synthetic-example' ? 'identifiers' : '', textContent: '', hidden: false, type: id === 'api-key' ? 'password' : 'text',
       classList: {toggle() {}}, events: {}, disabled: false,
       addEventListener(name, fn) { (this.events[name] ||= []).push(fn); },
       replaceChildren() { this.textContent = ''; }, setAttribute() {}, focus() {},

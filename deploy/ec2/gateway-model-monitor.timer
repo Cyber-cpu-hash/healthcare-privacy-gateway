@@ -1,0 +1,11 @@
+[Unit]
+Description=Periodically check local model readiness
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=5min
+AccuracySec=10s
+Unit=gateway-model-monitor.service
+
+[Install]
+WantedBy=timers.target

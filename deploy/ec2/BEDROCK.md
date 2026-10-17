@@ -40,7 +40,7 @@ Add to the protected systemd environment file, preserving all existing values:
 AUDIT_LOGGING_ENABLED=true
 BEDROCK_ENABLED=false
 BEDROCK_MODEL=nova-2-lite
-BEDROCK_DAILY_REQUESTS_PER_TESTER=50
+BEDROCK_DAILY_REQUESTS_PER_TESTER=100
 ```
 
 Set BEDROCK_ENABLED=true only after the mocked tests and synthetic evaluation.
@@ -63,7 +63,7 @@ timeout, server restart, or final audit failure. Responses are not cached, so a
 duplicate cannot retrieve the original result. Different UUIDs are new billable
 operations. Do not automatically generate a fresh UUID on retry.
 
-The default daily budget is 50 attempted calls per tester, across all models,
+The default daily budget is 100 attempted calls per tester, across all models,
 reset at midnight UTC. Failed attempts consume the allowance conservatively.
 This is a call budget, not a dollar billing guarantee. Keep tester labels stable
 across key rotations; changing labels starts a separate quota. The ledger must

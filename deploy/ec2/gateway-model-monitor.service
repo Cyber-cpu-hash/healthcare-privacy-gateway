@@ -1,0 +1,21 @@
+[Unit]
+Description=Check local model residency and synthetic inference
+After=ollama.service gateway-model-warmup.service
+
+[Service]
+Type=oneshot
+User=healthcare-gateway
+Group=healthcare-gateway
+WorkingDirectory=/opt/healthcare-privacy-gateway
+EnvironmentFile=/etc/healthcare-gateway/local-model.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/healthcare-privacy-gateway/.venv/bin/python -m app.model_monitor
+TimeoutStartSec=140
+RuntimeDirectory=gateway-model-monitor
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+UMask=0077

@@ -33,7 +33,7 @@ class GenerationError(Exception):
 @dataclass(frozen=True)
 class BedrockSettings:
     model_id: str
-    daily_requests: int = 50
+    daily_requests: int = 100
 
     @classmethod
     def from_environment(cls):
@@ -44,7 +44,7 @@ class BedrockSettings:
             raise GenerationError("GENERATION_CONFIGURATION_ERROR")
         try:
             model = MODELS[os.environ.get("BEDROCK_MODEL", "nova-2-lite")]
-            daily = int(os.environ.get("BEDROCK_DAILY_REQUESTS_PER_TESTER", "50"))
+            daily = int(os.environ.get("BEDROCK_DAILY_REQUESTS_PER_TESTER", "100"))
             if not 1 <= daily <= 1000:
                 raise ValueError()
         except (KeyError, ValueError):

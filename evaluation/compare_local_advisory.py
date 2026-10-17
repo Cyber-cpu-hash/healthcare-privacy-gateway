@@ -66,7 +66,7 @@ def summarize(rows):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', required=True)
-    parser.add_argument('--models', nargs='+', choices=sorted(ALLOWED_MODELS), default=['llama3.2:3b', 'medgemma1.5:4b', 'gemma3:1b'])
+    parser.add_argument('--models', nargs='+', choices=sorted(ALLOWED_MODELS), default=sorted(ALLOWED_MODELS))
     args = parser.parse_args()
     os.environ['LOCAL_PRIVACY_ADVISORY_ENABLED'] = 'true'
     data = dict(started_at=datetime.now(timezone.utc).isoformat(),

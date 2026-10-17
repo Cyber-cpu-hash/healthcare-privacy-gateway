@@ -19,7 +19,7 @@ MAX_WIRE_BYTES = 262144
 @dataclass(frozen=True)
 class OpenAISettings:
     model_id: str = MODEL
-    daily_requests: int = 50
+    daily_requests: int = 100
 
     @classmethod
     def from_environment(cls):
@@ -27,7 +27,7 @@ class OpenAISettings:
         if enabled == "false":
             raise GenerationError("GENERATION_DISABLED")
         try:
-            daily = int(os.environ.get("OPENAI_DAILY_REQUESTS_PER_TESTER", "50"))
+            daily = int(os.environ.get("OPENAI_DAILY_REQUESTS_PER_TESTER", "100"))
             if (enabled != "true" or not 1 <= daily <= 1000
                     or os.environ.get("OPENAI_MODEL", MODEL) != MODEL):
                 raise ValueError()
