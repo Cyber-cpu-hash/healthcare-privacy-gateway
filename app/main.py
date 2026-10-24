@@ -1,3 +1,4 @@
+import os
 from fastapi import APIRouter, FastAPI, Request, Security
 
 from app.models import (
@@ -29,6 +30,26 @@ from app.request_limits import RequestLimiter, RequestLimitsMiddleware
 from app.security_events import SecurityEventsMiddleware
 from app.frontend import frontend
 from app.local_review_budget import review_for_request as review_privacy
+from app.local_review_budget import reserve_for_request
+from app import llm_phi
+
+
+def detect_for_request(text, request):
+    detector = os.environ.get('PHI_DETECTOR', 'presidio')
+    if detector == 'presidio':
+        return detect_phi(text), None
+    if detector != 'local_llm':
+        raise GenerationError('PHI_DETECTION_UNAVAILABLE', 503)
+    entities, metadata = llm_phi.detect(text, reserve=lambda: reserve_for_request(request))
+    comparison = {'primary': 'local_llm',
+                  'local_llm': {**metadata, 'status': 'complete', 'entities': entities},
+                  'presidio': {'status': 'complete', 'entities': detect_phi(text)}}
+    if request is not None:
+        # Audit configuration and counts only, never extracted values or source text.
+        request.state.phi_detection = {**metadata, 'primary': 'local_llm',
+                                      'llm_count': len(entities),
+                                      'presidio_count': len(comparison['presidio']['entities'])}
+    return entities, comparison
 
 
 app = FastAPI(
@@ -38,6 +59,7 @@ app = FastAPI(
 )
 app.state.audit_store = create_audit_store()
 app.state.request_limiter = RequestLimiter.from_environment()
+app.state.audit_read_limiter = RequestLimiter(requests_per_minute=2, max_concurrent=1)
 app.add_middleware(RequestLimitsMiddleware)
 app.add_middleware(SecurityEventsMiddleware)
 processing = APIRouter(
@@ -67,6 +89,26 @@ def health_check():
     }
 
 
+@app.get('/audit/events', dependencies=[Security(api_key_header)])
+def audit_events(request: Request):
+    from datetime import datetime, timezone
+    from fastapi.encoders import jsonable_encoder
+    from starlette.responses import JSONResponse
+    headers = {'Cache-Control': 'no-store'}
+    if request.query_params:
+        return JSONResponse({'detail': 'Audit filters are not supported'}, status_code=400, headers=headers)
+    store = request.app.state.audit_store
+    if not isinstance(store, PostgresAuditStore):
+        return JSONResponse({'detail': 'Audit logging is unavailable'}, status_code=503, headers=headers)
+    try:
+        events = store.latest_events(request.state.security_tester)
+    except AuditUnavailable:
+        return JSONResponse({'detail': 'Audit logging is unavailable'}, status_code=503, headers=headers)
+    return JSONResponse(jsonable_encoder({
+        'events': events, 'fetched_at': datetime.now(timezone.utc), 'limit': 100,
+    }), headers=headers)
+
+
 @app.get("/ready")
 def model_readiness():
     from app.model_monitor import readiness
@@ -89,9 +131,7 @@ def analyze_request(
 ):
 
     # 1. Detect PII / PHI
-    phi_entities = detect_phi(
-        request.text
-    )
+    phi_entities, comparison = detect_for_request(request.text, http_request)
 
     # 2. Mask detected information
     masked_text = mask_phi(
@@ -112,11 +152,12 @@ def analyze_request(
     record_decision(http_request, phi_entities, action, decision)
 
     # Advisory-only, local classification: never feed this into policy or masking.
-    advisory = review_privacy(request.text, masked_text, http_request)
-    if http_request is not None:
+    advisory = review_privacy(request.text, masked_text, http_request) if comparison is None else None
+    if http_request is not None and advisory is not None:
         http_request.state.privacy_advisory = advisory.model_dump()
 
     return GatewayResponse(
+        detection_comparison=comparison,
         policy=decision,
         original_text=request.text,
         privacy_advisory=advisory,
@@ -133,7 +174,7 @@ def simulate_request(request: SimulationRequest, http_request: Request = None):
     BLOCK skips response processing. Mappings never leave this request handler.
     No cloud service is called.
     """
-    entities = detect_phi(request.text)
+    entities, comparison = detect_for_request(request.text, http_request)
     decision = decide(request.text, entities, 'simulate', 'local')
     action = decision.action
     record_decision(http_request, entities, action, decision)
@@ -141,6 +182,7 @@ def simulate_request(request: SimulationRequest, http_request: Request = None):
     try:
         if action == "BLOCK":
             return SimulationResponse(
+                detection_comparison=comparison,
                 policy=decision,
                 masked_text=masked_text, policy_action=action,
                 simulated_response=None, restored_text=None, unresolved_tokens=[],
@@ -153,6 +195,7 @@ def simulate_request(request: SimulationRequest, http_request: Request = None):
         if http_request is not None:
             http_request.state.audit_unresolved_count = len(unresolved)
         return SimulationResponse(
+            detection_comparison=comparison,
             policy=decision,
             masked_text=masked_text, policy_action=action,
             simulated_response=response_text, restored_text=restored_text,
@@ -168,7 +211,7 @@ def generate_request(request: GenerationRequest, http_request: Request):
     store = http_request.app.state.audit_store
     if not isinstance(store, PostgresAuditStore):
         raise GenerationError("GENERATION_REQUIRES_POSTGRES")
-    entities = detect_phi(request.text)
+    entities, comparison = detect_for_request(request.text, http_request)
     destination = 'openai' if isinstance(settings, OpenAISettings) else 'bedrock' if isinstance(settings, BedrockSettings) else None
     decision = decide(request.text, entities, 'generate', destination)
     action = decision.action
@@ -176,7 +219,8 @@ def generate_request(request: GenerationRequest, http_request: Request):
     masked_text, mapping = mask_phi_with_mapping(request.text, entities)
     try:
         if action == "BLOCK":
-            return GenerationResponse(masked_text=masked_text, policy_action=action, policy=decision)
+            return GenerationResponse(masked_text=masked_text, policy_action=action, policy=decision,
+                                      detection_comparison=comparison)
         # Validate before reserving budget or creating a provider client.
         validate_payload(masked_text, settings)
         # This read-only check avoids local inference for already rejected work.
@@ -193,8 +237,9 @@ def generate_request(request: GenerationRequest, http_request: Request):
             raise GenerationError("GENERATION_DAILY_LIMIT", 429)
         if eligibility != "eligible":
             raise GenerationError("GENERATION_AUDIT_UNAVAILABLE")
-        advisory = review_privacy(request.text, masked_text, http_request)
-        http_request.state.privacy_advisory = advisory.model_dump()
+        advisory = review_privacy(request.text, masked_text, http_request) if comparison is None else None
+        if advisory is not None:
+            http_request.state.privacy_advisory = advisory.model_dump()
         # Advisory only: findings and review availability never change routing.
         try:
             reservation = store.reserve_generation(
@@ -219,6 +264,7 @@ def generate_request(request: GenerationRequest, http_request: Request):
         if unresolved:
             raise GenerationError("MODEL_UNKNOWN_PLACEHOLDERS", 502)
         return GenerationResponse(
+            detection_comparison=comparison,
             privacy_advisory=advisory,
             policy=decision,
             masked_text=masked_text, policy_action=action,

@@ -35,6 +35,21 @@ def main(check_only=False):
         print('Local privacy review configuration invalid.')
         return 1
     if not check_only:
+        if os.environ.get('PHI_DETECTOR', 'presidio') == 'local_llm':
+            from app.llm_phi import detect
+            try:
+                entities, _ = detect('Synthetic patient Jane Doe. Email jane.doe@example.com.',
+                                     reserve=lambda: 'reserved')
+                if not any(item['value'] == 'jane.doe@example.com' for item in entities):
+                    raise ValueError('Synthetic identifier missed')
+            except Exception:
+                print('Local PHI detection warmup unavailable.')
+                return 1
+            if not ready():
+                print('Configured local privacy model is not GPU-ready.')
+                return 1
+            print('Configured local PHI detector is GPU-ready.')
+            return 0
         # Real schema/prompt/inference path with a fixed synthetic note.
         note = 'Human patient attended routine follow-up. No further details provided.'
         result = advisor.review(note, note)

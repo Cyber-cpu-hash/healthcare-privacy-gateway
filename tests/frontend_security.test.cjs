@@ -200,3 +200,40 @@ test('clear and end session prevent stale key-verification confirmation', async 
     assert.equal(s.element('api-key').value,'');
   }
 });
+
+
+test('PHI comparison renders separate confidence tables using text only', () => {
+  const created = [];
+  function node() {
+    const item = {children: [], textContent: '', append(...children) { this.children.push(...children); },
+      insertRow() { const child = node(); this.append(child); return child; },
+      insertCell() { const child = node(); this.append(child); return child; },
+      createTHead() { const child = node(); this.append(child); return child; },
+      createTBody() { const child = node(); this.append(child); return child; }};
+    Object.defineProperty(item, 'innerHTML', {set() { throw Error('Unsafe HTML'); }});
+    created.push(item); return item;
+  }
+  const root = node();
+  const source = fs.readFileSync('app/static/app.js', 'utf8');
+  const helper = source.slice(source.indexOf('function detectionTable('), source.indexOf('function render('));
+  const context = {document: {createElement: node}, $: () => root};
+  vm.runInNewContext(helper, context);
+  context.detectionTable('Local LLM — primary masking', [{entity_type:'PERSON',value:'<img onerror=attack>',score:.92}], 'Model-estimated confidence, not accuracy.');
+  context.detectionTable('Microsoft Presidio — comparison', [], 'Comparison only.');
+  assert.equal(root.children.length, 2);
+  assert.ok(created.some(n => n.textContent === '92%'));
+  assert.ok(created.some(n => n.textContent === '<img onerror=attack>'));
+  assert.ok(created.some(n => n.textContent === 'No identifiers detected.'));
+});
+
+test('PHI detection failure explains that cloud was not called', async () => {
+  for (const workflow of ['analyze','simulate','generate']) {
+    const s=setup(); s.element('api-key').value='k'.repeat(32); s.element('note').value='Synthetic note';
+    s.element('request-form').elements.mode.value=workflow;
+    const pending=s.fire('request-form','submit',{preventDefault(){}});
+    s.finish({ok:false,status:503,json:async()=>({code:'PHI_DETECTION_UNAVAILABLE',detail:'SECRET'}),headers:{get(){return null;}}});
+    await pending;
+    assert.match(s.element('error').textContent,/No cloud request was sent/);
+    assert.doesNotMatch(s.element('error').textContent,/SECRET|charged/);
+  }
+});

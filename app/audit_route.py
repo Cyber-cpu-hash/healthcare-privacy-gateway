@@ -72,7 +72,9 @@ class AuditedRoute(APIRoute):
             except GenerationError as exc:
                 error_code = "REQUEST_ERROR"
                 request.state.security_failure = exc.code.lower()
-                response = JSONResponse({"detail": "Generation could not be completed", "code": exc.code}, status_code=exc.status)
+                if exc.code.startswith('PHI_'):
+                    request.state.audit_action = 'BLOCK'
+                response = JSONResponse({"detail": "PHI detection could not be completed" if exc.code.startswith('PHI_') else "Generation could not be completed", "code": exc.code}, status_code=exc.status)
             except RestorationLimitExceeded:
                 error_code = "REQUEST_ERROR"
                 request.state.security_failure = "restoration_limit_exceeded"
@@ -104,6 +106,7 @@ class AuditedRoute(APIRoute):
                     error_code=error_code,
                     tester_id=tester_id,
                     model_metadata={**getattr(request.state, "model_metadata", {}),
+                                    **({'phi_detection': request.state.phi_detection} if hasattr(request.state, 'phi_detection') else {}),
                                     **({'privacy_advisory': request.state.privacy_advisory} if hasattr(request.state, 'privacy_advisory') else {}),
                                     **({'policy': request.state.audit_policy} if hasattr(request.state, 'audit_policy') else {})},
                     request_source=source,

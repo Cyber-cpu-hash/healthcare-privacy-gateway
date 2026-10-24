@@ -45,3 +45,7 @@ select{font:inherit;width:100%;padding:12px;border:1px solid var(--border);borde
 .key-verification .primary-button{flex:0 0 auto;min-height:40px;padding:10px 16px;font-size:12px}
 .key-status{margin:0;flex:1;min-width:160px;font-size:12px;line-height:1.6;color:#596f79}
 .key-status.success{color:#176f65}.key-status.error{color:#a73d30}
+
+/* Shared navigation on workspace and audit pages, including compact screens. */
+.tools-nav{display:flex;flex-direction:column;gap:8px}.tools-nav .nav-link{margin:0;border-left:2px solid transparent}.tools-nav .nav-current{background:#24444b;color:#b3f0dd;border-left-color:#7cd9c2}
+@media(max-width:850px){.sidebar{flex-wrap:wrap;gap:16px}.tools-nav{flex-direction:row;flex-wrap:wrap;gap:6px}.tools-nav .nav-link{display:flex;padding:10px;font-size:11px}.tools-nav .nav-current{display:flex}}

@@ -82,7 +82,9 @@ def main():
     try:
         response = slow.getresponse()
         expect(response.status, 408, 'slow upload timeout')
-        response.read()
+        # The proxy may close an incomplete upload after sending 408 headers.
+        # Its response body is not needed to verify the upload deadline.
+        response.close()
     finally:
         slow.close()
     expect(call('/analyze', keys[1], note)[0], 200, 'capacity recovered')

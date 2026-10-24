@@ -13,8 +13,11 @@
   <aside class="sidebar">
     <a class="brand" href="/" aria-label="Privacy Gateway home"><span class="brand-mark">+</span><span>Privacy<br><strong>Gateway</strong></span></a>
     <div class="sidebar-label">RESEARCH TOOLS</div>
-    <div class="nav-current"><span aria-hidden="true">▦</span> Research workspace</div>
-    <a class="nav-link" href="/docs" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">↗</span> API documentation</a>
+    <nav class="tools-nav" aria-label="Research tools">
+      <a class="nav-link nav-current" href="/app/" aria-current="page"><span aria-hidden="true">▦</span> Research workspace</a>
+      <a class="nav-link" href="/app/audit.html"><span aria-hidden="true">≡</span> Audit activity</a>
+      <a class="nav-link" href="/docs"><span aria-hidden="true">↗</span> API documentation</a>
+    </nav>
     <div class="sidebar-bottom"><span class="small-dot"></span> Prototype environment<span class="version">GATEWAY / 0.2</span></div>
   </aside>
   <section id="privacy-screen" class="privacy-screen" hidden aria-labelledby="privacy-title">
@@ -24,7 +27,7 @@
     <button id="clear-hidden-session" type="button" class="quiet-button">Clear session</button>
   </section>
   <div class="shell" id="workspace-content">
-    <header class="topbar"><span>Workspace <span class="slash">/</span> <strong>Clinical research</strong></span><span id="service-status" class="service-status">Checking service…</span></header>
+    <header class="topbar"><span>Workspace <span class="slash">/</span> <strong>Research workspace</strong></span><span id="service-status" class="service-status">Checking service…</span></header>
     <main>
       <div class="page-heading"><div><p class="eyebrow">PRIVATE BY DESIGN</p><h1>Research workspace</h1><p class="subtitle">Inspect sensitive data. Test masking. Trace the result.</p></div><span class="demo-badge">DEMO WORKSPACE</span></div>
       <div class="notice"><span class="notice-icon" aria-hidden="true">i</span><div><strong>Research demo hosted on AWS. Use synthetic or de-identified notes only.</strong></div></div>
@@ -38,8 +41,8 @@
           <form id="request-form" novalidate>
             <div class="workflow-block">
             <fieldset class="mode-fieldset"><legend>Choose a workflow</legend><div class="mode-switch"><label><input type="radio" name="mode" value="analyze" checked><span>Analyze PHI</span></label><label><input type="radio" name="mode" value="simulate"><span>Simulate round trip</span></label><label><input type="radio" name="mode" value="generate"><span>Cloud summary</span></label></div></fieldset>
-            <p id="mode-help" class="mode-help">Inspect masking and compare advisory labels from a local model.</p>
-            <p class="field-hint">Local privacy review is advisory only.</p>
+            <p id="mode-help" class="mode-help">Mask with the local LLM and compare its PHI findings with Presidio.</p>
+            <p class="field-hint">Local LLM: primary PHI detector · Presidio: comparison · Token restoration stays local.</p>
             </div>
             <div class="note-block">
             <div class="examples-card">

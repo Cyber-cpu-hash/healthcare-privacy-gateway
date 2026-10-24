@@ -169,7 +169,7 @@ function counter() {
 }
 function updateMode() {
   $('simulation-options').hidden = mode() !== 'simulate';
-  $('mode-help').textContent = {simulate: 'Test masking and local token restoration. No cloud LLM is called.', analyze: 'Inspect masking and compare advisory labels from a local model.', generate: 'Generate a cloud summary from the policy-approved masked note.'}[mode()];
+  $('mode-help').textContent = {simulate: 'Test masking and local token restoration. No cloud LLM is called.', analyze: 'Mask with the local LLM and compare its PHI findings with Presidio.', generate: 'Generate a cloud summary from the policy-approved masked note.'}[mode()];
   $('submit').textContent = submitLabel();
   clearResult();
 }
@@ -199,6 +199,36 @@ function section(title, value) {
   container.append(heading, content);
   $('result-sections').append(container);
 }
+function detectionTable(title, entities, help) {
+    const container = document.createElement('section');
+    container.className = 'result-section';
+    const heading = document.createElement('h3');
+    heading.textContent = `${title} · ${entities.length}`;
+    container.append(heading);
+    const explanation = document.createElement('p');
+    explanation.className = 'result-help';
+    explanation.textContent = help;
+    container.append(explanation);
+    if (!entities.length) {
+      const empty = document.createElement('p');
+      empty.className = 'result-help';
+      empty.textContent = 'No identifiers detected.';
+      container.append(empty);
+    } else {
+      const wrapper = document.createElement('div');
+      wrapper.className = 'table-wrap';
+      const table = document.createElement('table');
+      const head = table.createTHead().insertRow();
+      ['Entity', 'Original value', 'Confidence score'].forEach(label => { const cell = document.createElement('th'); cell.scope = 'col'; cell.textContent = label; head.append(cell); });
+      const body = table.createTBody();
+      entities.forEach(entity => {
+        const row = body.insertRow();
+        [entity.entity_type, entity.value, `${Math.round(entity.score * 100)}%`].forEach(value => { row.insertCell().textContent = value; });
+      });
+      wrapper.append(table); container.append(wrapper);
+    }
+    $('result-sections').append(container);
+}
 function render(data, workflow, elapsed, requestId) {
   $('empty-state').hidden = true;
   $('result-content').hidden = false;
@@ -223,33 +253,16 @@ function render(data, workflow, elapsed, requestId) {
   $('policy-details').open = false;
   $('policy-metadata').textContent = data.policy ? `Policy version: ${data.policy.version}\nMatched rule IDs: ${ruleIds.join(', ')}\nProcessing context: ${data.policy.context}` : 'Policy metadata was not provided.';
   section('Masked note', data.masked_text);
-  if (workflow === 'analyze') {
-    const entities = data.phi_detected || [];
-    const container = document.createElement('section');
-    container.className = 'result-section';
-    const heading = document.createElement('h3');
-    heading.textContent = `Detected entities · ${entities.length}`;
-    container.append(heading);
-    if (!entities.length) {
-      const empty = document.createElement('p');
-      empty.className = 'result-help';
-      empty.textContent = 'No identifiers detected.';
-      container.append(empty);
-    } else {
-      const wrapper = document.createElement('div');
-      wrapper.className = 'table-wrap';
-      const table = document.createElement('table');
-      const head = table.createTHead().insertRow();
-      ['Entity', 'Original value', 'Score'].forEach(label => { const cell = document.createElement('th'); cell.scope = 'col'; cell.textContent = label; head.append(cell); });
-      const body = table.createTBody();
-      entities.forEach(entity => {
-        const row = body.insertRow();
-        [entity.entity_type, entity.value, `${Math.round(entity.score * 100)}%`].forEach(value => { row.insertCell().textContent = value; });
-      });
-      wrapper.append(table); container.append(wrapper);
-    }
-    $('result-sections').append(container);
-  } else if (data.policy_action !== 'BLOCK') {
+  if (data.detection_comparison) {
+    const comparison = data.detection_comparison;
+    detectionTable('Local LLM — primary masking', comparison.local_llm.entities,
+      'Model-estimated confidence, not measured accuracy. These findings determine the tokens in the masked note.');
+    detectionTable('Microsoft Presidio — comparison', comparison.presidio.entities,
+      'Presidio confidence scores, not measured accuracy. Comparison only; these findings do not change masking. Scores from the two detectors are not directly comparable.');
+  } else if (workflow === 'analyze') {
+    detectionTable('Detected entities', data.phi_detected || [], 'Detector confidence scores.');
+  }
+  if (workflow !== 'analyze' && data.policy_action !== 'BLOCK') {
     section(workflow === 'generate' ? 'Model response — review for accuracy' : 'Simulated response', (workflow === 'generate' ? data.model_response : data.simulated_response) ?? '');
     section('Restored response', data.restored_text ?? '');
     if (data.unresolved_tokens?.length) section('Unresolved tokens — review required', data.unresolved_tokens.join('\n'));
@@ -311,8 +324,16 @@ form.addEventListener('submit', async event => {
       const retry = Number(response.headers.get('Retry-After'));
       const messages = {401: 'The API key is missing, invalid, or revoked.', 408: 'The upload timed out. Try a shorter note.', 413: 'The request is too large. Shorten the note.', 415: 'The server requires an uncompressed JSON request.', 422: 'Check the field limits and remove unsupported control characters.', 429: 'A request or authentication limit was reached.', 503: 'The service is busy or a required service is unavailable. Try again shortly.'};
       let message = messages[response.status] || 'The request could not be completed. Please try again later.';
-      if (workflow === 'generate') {
-        const failure = await response.json().catch(() => null);
+      const failure = await response.json().catch(() => null);
+      const detectionErrors = {
+        PHI_DETECTION_UNAVAILABLE: 'The local LLM did not return valid PHI findings. No cloud request was sent.',
+        PHI_DETECTION_BUSY: 'The local PHI detector is busy. No cloud request was sent. Try again shortly.',
+        PHI_DETECTION_DAILY_LIMIT: 'Your daily local PHI detection allowance is used up. It resets at midnight UTC. No cloud request was sent.',
+        PHI_INPUT_TOO_LARGE: 'The note exceeds the local PHI detector input limit. Shorten the note; it was not truncated.'
+      };
+      if (Object.hasOwn(detectionErrors, failure?.code || '')) {
+        message = detectionErrors[failure.code];
+      } else if (workflow === 'generate') {
         const generationErrors = {
           GENERATION_DISABLED: 'Cloud generation is not enabled on this server yet.',
           GENERATION_ALREADY_ATTEMPTED: 'This operation was already attempted. It will not be sent to the cloud again. Keep the request ID for review.',
@@ -324,7 +345,6 @@ form.addEventListener('submit', async event => {
         };
         message = generationErrors[failure?.code] || 'Generation could not be completed. An attempt may have been charged; do not create a new request to retry automatically.';
       } else if (response.status === 422) {
-        const failure = await response.json().catch(() => null);
         if (failure?.code === 'RESTORATION_LIMIT_EXCEEDED') message = 'Restoration would exceed 100,000 characters. Shorten the simulated response or reduce repeated placeholders.';
       }
       if (retry > 0 && Number.isFinite(retry)) message += ` Wait ${Math.ceil(retry)} seconds before retrying.`;

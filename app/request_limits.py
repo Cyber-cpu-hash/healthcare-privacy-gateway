@@ -101,7 +101,8 @@ class RequestLimitsMiddleware:
         self.app = app
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] != "http" or scope["method"] != "POST" or scope["path"].rstrip("/") not in {"/analyze", "/simulate", "/generate", "/auth/verify"}:
+        audit_read = scope['type'] == 'http' and scope['method'] == 'GET' and scope['path'].rstrip('/') == '/audit/events'
+        if not audit_read and (scope["type"] != "http" or scope["method"] != "POST" or scope["path"].rstrip("/") not in {"/analyze", "/simulate", "/generate", "/auth/verify"}):
             await self.app(scope, receive, send)
             return
 
@@ -109,7 +110,7 @@ class RequestLimitsMiddleware:
         limiter = scope["app"].state.request_limiter
 
         async def reject(status, detail, retry_after=None):
-            headers = {"X-Request-ID": str(uuid4())}
+            headers = {"X-Request-ID": str(uuid4()), 'Cache-Control': 'no-store'}
             if retry_after is not None:
                 headers["Retry-After"] = str(retry_after)
             await JSONResponse({"detail": detail}, status_code=status, headers=headers)(scope, receive, send)
@@ -131,6 +132,20 @@ class RequestLimitsMiddleware:
                     await reject(429, "Too many failed authentication attempts", retry_after)
                     return
             await reject(exc.status_code, exc.detail)
+            return
+
+        if audit_read:
+            audit_limiter = scope['app'].state.audit_read_limiter
+            denial = audit_limiter.admit(request.state.security_tester)
+            if denial:
+                status, retry_after = denial
+                request.state.security_failure = 'rate_limited' if status == 429 else 'capacity_exceeded'
+                await reject(status, 'Audit refresh limit reached. Please try again later.', retry_after)
+                return
+            try:
+                await self.app(scope, receive, send)
+            finally:
+                audit_limiter.release()
             return
 
         if request.headers.get("Content-Encoding", "identity").lower() != "identity":

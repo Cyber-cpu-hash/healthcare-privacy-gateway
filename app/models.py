@@ -40,6 +40,7 @@ class GenerationRequest(ClinicalRequest):
 
 
 class GenerationResponse(BaseModel):
+    detection_comparison: dict | None = None
     privacy_advisory: PrivacyAdvisory | None = None
     policy: PolicyDecision
     masked_text: str
@@ -62,6 +63,7 @@ class SimulationRequest(ClinicalRequest):
 
 
 class SimulationResponse(BaseModel):
+    detection_comparison: dict | None = None
     policy: PolicyDecision
     masked_text: str
     policy_action: str
@@ -81,6 +83,7 @@ class PHIEntity(BaseModel):
 
 
 class GatewayResponse(BaseModel):
+    detection_comparison: dict | None = None
     policy: PolicyDecision
 
     privacy_advisory: PrivacyAdvisory | None = None

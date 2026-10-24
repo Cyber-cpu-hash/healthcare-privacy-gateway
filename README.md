@@ -2,6 +2,12 @@
 
 Local prototype for synthetic or already de-identified clinical notes.
 
+The EC2 POC uses the **local LLM as the primary PHI detector**, with independent
+Presidio comparison results and per-finding confidence percentages. Deterministic
+Python code validates source spans, masks identifiers, and restores tokens locally.
+Confidence is not measured accuracy. See [primary PHI detection](evaluation/LOCAL_LLM_PRIMARY_PHI.md)
+for configuration, failure behavior, and POC limitations.
+
 Open `/app/` on your gateway to use the research workspace. The UI supports PHI
 analysis, local round-trip simulation, and optional cloud summaries with a tester API key. It is served by
 FastAPI with no separate frontend server, build step, external assets, or analytics.
@@ -276,6 +282,35 @@ deployment secret mechanism; automatic AWS secret retrieval and rotation are not
 implemented here. No AWS resources have been provisioned or connected.
 
 ## What the audit records contain
+
+### Demo audit viewer
+
+Open **Audit activity** from the research workspace, or visit `/app/audit.html`.
+Enter a tester API key to see that tester's latest 100 events, newest first.
+Started and outcome records are separate events. The viewer displays timestamps,
+request IDs, endpoints, event types, routing decisions, HTTP status, duration,
+and request source; it does not expose note text, model metadata, or credentials.
+Audit viewing does not itself create clinical audit events.
+
+`GET /audit/events` requires `X-API-Key`. The tester identity comes only from
+authentication; query filters are rejected. Two reads per rolling minute per
+tester are allowed, with one audit read in flight globally. Excess requests return
+429 with `Retry-After`. These counters are separate from processing quotas and
+are in memory for the current single-worker deployment; use shared limiting
+before scaling to multiple workers. Restarting the gateway resets these counters.
+
+The page refreshes every ten minutes while visible, supports manual refresh,
+and clears the key and records after fifteen minutes without interaction.
+Keys are kept in memory only, and a new tab requires entering the key again.
+Both UI and API responses use `Cache-Control: no-store`. Unavailable auditing
+returns 503 rather than a misleading empty history.
+
+Apply `sql/007_audit_feed.sql` as database owner, then grant the runtime role
+only `EXECUTE ON FUNCTION gateway_audit.latest_events(text)`. Do not grant table
+SELECT, UPDATE, or DELETE for this feature. The function uses a fixed search path,
+an indexed tester filter, explicit columns, and a fixed 100-event limit.
+
+### Stored fields
 
 `gateway_audit.events` stores a database timestamp, generated request UUID,
 endpoint, event type, HTTP status, policy action, counts by retained entity type,
