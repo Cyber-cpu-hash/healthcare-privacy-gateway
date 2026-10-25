@@ -7,6 +7,10 @@ accepted user turns identified as U1, U2, etc. Python validates the schema, sour
 ID and full excerpt before rendering. It displays only those excerpts, never
 model-written clinical prose. Assistant replies cannot be evidence. Invalid,
 fabricated or missing evidence produces a fixed insufficient-information reply.
+The schema offers up to 200 exact masked source sentences as quote choices to
+reduce copying errors. This schema content counts toward the existing input
+budget; it never contains restored originals or the token map. Local verification
+still enforces the source/quote pairing.
 This safe reply can be committed as a turn; invalid model output is not retained.
 Audit metadata records grounding status, source IDs and counts, never excerpts.
 
@@ -72,3 +76,23 @@ Validation: `python -m unittest discover -s tests -q` with an isolated
 `AUDIT_TEST_DATABASE_URL`; `node --test tests/*test.cjs`. Live smoke tests must use
 synthetic data and verify stable tokens, follow-up blocks, cross-key denial,
 duplicate prevention, chat closure and metadata-only audits.
+
+## Per-turn privacy details
+
+Protected chat shows the decision and restored reply for each completed turn,
+with an expandable section for the masked new message, local LLM findings,
+Presidio findings, full-context forwarding check, and validated model excerpts
+before restoration. Detection tables cover only the new message, show up to
+128 findings per detector, and explicitly identify scores as estimates.
+Existing conversation-token masking can apply even without a new LLM finding.
+
+Owner-authenticated `/chat/state` restores these details. Temporary session
+snapshots retain offsets and masked content, not extra raw detected-value copies.
+Values are reconstructed from the owner's restored message when responding.
+These snapshots expire and clear with the conversation and never enter audit logs
+or cloud history. No extra model calls are introduced.
+
+Blocked attempts appear separately, say Not sent to cloud, and never enter
+approved history or persisted session reviews. Early policy blocks show detection
+as not run. Rejected/unvalidated model output is never exposed; only verified
+excerpts or the fixed gateway fallback can appear in responses.

@@ -1,27 +1,11 @@
 'use strict';
 (() => {
   const el = id => document.getElementById(id);
-  const interval = 10 * 60 * 1000;
-  const idle = 15 * 60 * 1000;
-  let key = '', version = 0, controller = null, busy = false;
-  let lastActivity = Date.now(), nextRefresh = 0, cooldown = 0;
+  const interval = 60 * 1000;
+  let version = 0, controller = null, busy = false, stopped = false;
+  let nextRefresh = 0, cooldown = 0;
   const message = text => { el('audit-status').textContent = text; };
-  function controls() {
-    el('audit-load').disabled = busy;
-    el('audit-refresh').disabled = !key || busy || Date.now() < cooldown;
-  }
-  function empty() {
-    el('audit-rows').replaceChildren();
-    el('audit-count').textContent = '0';
-    el('audit-updated').textContent = 'No records loaded yet';
-  }
-  function clear(text = 'Session cleared. Connect to view your audit trail.') {
-    version++;
-    if (controller) controller.abort();
-    controller = null; key = ''; busy = false; nextRefresh = 0;
-    el('audit-key').value = '';
-    empty(); controls(); message(text);
-  }
+  function controls() { el('audit-refresh').disabled = busy || Date.now() < cooldown; }
   function render(data) {
     if (!Array.isArray(data.events) || data.events.length > 100) throw new Error('Invalid response');
     const rows = data.events.map(event => {
@@ -39,27 +23,25 @@
     el('audit-rows').replaceChildren(...rows);
     el('audit-count').textContent = String(rows.length);
     el('audit-updated').textContent = 'Last refreshed: ' + new Date(data.fetched_at).toLocaleTimeString();
-    message(rows.length ? 'Connected. Showing your newest recorded events.' : 'Connected. No audit events yet. Run a request in the research workspace, then refresh here.');
+    message(rows.length ? 'Showing the latest activity across all testers.' : 'No audit events yet. New activity will appear here automatically.');
   }
   async function refresh() {
-    if (!key || busy || document.hidden || Date.now() < cooldown) return;
+    if (stopped || busy || document.hidden || Date.now() < cooldown) return;
     const current = version;
-    const requestController = new AbortController();
-    controller = requestController; busy = true; controls();
+    const active = new AbortController(); controller = active; busy = true; controls();
     message('Loading recorded events…');
-    const timeout = setTimeout(() => requestController.abort(), 15000);
+    const timeout = setTimeout(() => active.abort(), 15000);
     cooldown = Date.now() + 30000;
     nextRefresh = Date.now() + interval;
     try {
-      const response = await fetch('/audit/events', {headers: {'X-API-Key': key},
-        cache: 'no-store', credentials: 'omit', redirect: 'error', signal: requestController.signal});
+      const response = await fetch('/audit/events', {cache:'no-store', credentials:'omit', redirect:'error', signal:active.signal});
       if (current !== version) return;
-      if (response.status === 401) { clear('API key not accepted. Enter a valid tester key.'); return; }
-      if (response.status === 429) {
+      if (response.status === 429 || response.status === 503) {
         const retry = Number(response.headers.get('Retry-After'));
         const seconds = Number.isFinite(retry) && retry > 0 ? Math.min(retry, 600) : 60;
         cooldown = Date.now() + seconds * 1000;
-        message(`Refresh limit reached. Try again in ${Math.ceil(seconds)} seconds. Displayed records have not changed.`);
+        nextRefresh = Math.max(nextRefresh, cooldown);
+        message('Audit feed is busy or unavailable. It will refresh automatically; displayed records may be out of date.');
         return;
       }
       if (!response.ok) throw new Error('Unavailable');
@@ -67,34 +49,21 @@
       if (current !== version) return;
       render(data);
     } catch (_) {
-      if (current !== version) return;
-      empty(); message('Audit records could not be loaded. Please try again shortly.');
+      if (current === version) message('Audit records could not be refreshed. Displayed records may be out of date.');
     } finally {
       clearTimeout(timeout);
       if (current === version) { busy = false; controller = null; controls(); }
     }
   }
-  el('audit-connect').addEventListener('submit', event => {
-    event.preventDefault();
-    const candidate = el('audit-key').value.trim();
-    clear();
-    if (!/^[\x21-\x7e]{32,128}$/.test(candidate)) { message('Enter a valid API key (32–128 characters).'); return; }
-    key = candidate; lastActivity = Date.now();
-    // A new key must not leave records from the previous tester on screen.
-    cooldown = 0;
-    return refresh();
-  });
-  el('audit-refresh').addEventListener('click', () => { lastActivity = Date.now(); return refresh(); });
-  el('audit-clear').addEventListener('click', () => clear());
   function tick() {
-    if (key && Date.now() - lastActivity >= idle) { clear('Session expired after inactivity. Reconnect to continue.'); return; }
     controls();
-    if (key && !document.hidden && Date.now() >= nextRefresh) return refresh();
+    if (!stopped && !document.hidden && Date.now() >= nextRefresh) return refresh();
   }
-  document.addEventListener('pointerdown', () => { if (Date.now() - lastActivity >= idle && key) clear(); lastActivity = Date.now(); });
-  document.addEventListener('keydown', () => { if (Date.now() - lastActivity >= idle && key) clear(); lastActivity = Date.now(); });
+  el('audit-refresh').addEventListener('click', refresh);
   document.addEventListener('visibilitychange', tick);
   window.addEventListener('focus', tick);
-  window.addEventListener('pagehide', () => clear());
+  window.addEventListener('pagehide', () => { stopped = true; version++; controller?.abort(); controller = null; busy = false; });
+  window.addEventListener('pageshow', () => { stopped = false; return tick(); });
   setInterval(tick, 1000);
+  refresh();
 })();

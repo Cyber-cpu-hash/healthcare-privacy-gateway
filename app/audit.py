@@ -52,6 +52,16 @@ def execution_source():
 
 
 class PostgresAuditStore:
+    def public_latest_events(self):
+        try:
+            from psycopg.rows import dict_row
+            with self._connect() as connection:
+                with connection.cursor(row_factory=dict_row) as cursor:
+                    cursor.execute('SELECT * FROM gateway_audit.public_latest_events()')
+                    return cursor.fetchall()
+        except Exception:
+            raise AuditUnavailable('Audit database unavailable') from None
+
     def latest_events(self, tester_id):
         try:
             from psycopg.rows import dict_row

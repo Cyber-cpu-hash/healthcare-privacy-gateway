@@ -12,6 +12,7 @@ from app.bedrock import GenerationError, MAX_OUTPUT_TOKENS
 from app.chat_masking import assemble, mask_messages, RESERVED_TOKEN
 from app.chat_store import MAX_TURNS, MAX_TOTAL_BUDGET
 from app.chat_grounding import verify_answer
+from app.chat_review import snapshot as review_snapshot, display as review_display
 from app.cloud_guard import check as cloud_guard
 from app.generation import settings_from_environment
 from app.masking import restore_phi
@@ -92,7 +93,11 @@ def chat_state(body: ChatReference, request: Request):
     session = store.acquire(request.state.audit_tester_id, body.conversation_id)
     try:
         # Reads do not extend retention; only user turns count as chat activity.
-        return {**store.describe(session), 'messages': restored_messages(session.messages, session.mapping)}
+        messages = restored_messages(session.messages, session.mapping)
+        users = [item['content'] for item in messages if item['role'] == 'user']
+        return {**store.describe(session), 'messages': messages,
+                'reviews': [review_display(review, original)
+                            for review, original in zip(session.reviews, users)]}
     finally:
         session.lock.release()
 
@@ -135,7 +140,8 @@ def chat_turn(body: ChatTurn, request: Request):
             decision = user_decision
         if decision.action == 'BLOCK':
             record_decision(request, [], 'BLOCK', decision)
-            return {**chats.describe(session), 'status': 'blocked', 'policy': decision.model_dump()}
+            return {**chats.describe(session), 'status': 'blocked', 'policy': decision.model_dump(),
+                    'privacy_review': review_display(review_snapshot(originals, None, decision), body.text)}
         if len(context.encode()) > 40000:
             raise GenerationError('CHAT_CONTEXT_LIMIT', 422)
         findings, comparison = detect_for_request(context, request)
@@ -144,7 +150,9 @@ def chat_turn(body: ChatTurn, request: Request):
         decision = decide(context, spans, 'chat', 'openai')
         record_decision(request, spans, decision.action, decision)
         if decision.action == 'BLOCK':
-            return {**chats.describe(session), 'status': 'blocked', 'policy': decision.model_dump()}
+            return {**chats.describe(session), 'status': 'blocked', 'policy': decision.model_dump(),
+                    'privacy_review': review_display(review_snapshot(
+                        originals, comparison, decision, messages[-1]['content']), body.text)}
         try:
             guard = cloud_guard(spans, comparison['presidio']['entities'], masked_context, mapping, detect_phi)
         except Exception:
@@ -154,7 +162,9 @@ def chat_turn(body: ChatTurn, request: Request):
             decision = decision.model_copy(update={'action': 'BLOCK',
                 'matched_rule_ids': decision.matched_rule_ids + ['SYSTEM_BLOCK_RESIDUAL_PHI']})
             record_decision(request, spans, 'BLOCK', decision)
-            return {**chats.describe(session), 'status': 'blocked', 'policy': decision.model_dump()}
+            return {**chats.describe(session), 'status': 'blocked', 'policy': decision.model_dump(),
+                    'privacy_review': review_display(review_snapshot(
+                        originals, comparison, decision, messages[-1]['content'], guard), body.text)}
         _, budget = chat_payload(messages, settings.model_id)
         reservation_budget = budget + MAX_OUTPUT_TOKENS
         if session.spent_budget + reservation_budget > MAX_TOTAL_BUDGET:
@@ -197,12 +207,15 @@ def chat_turn(body: ChatTurn, request: Request):
         chat_payload(new_messages, settings.model_id)  # Bound retained history too.
         if session.expired(chats.clock()):
             raise GenerationError('CHAT_NOT_FOUND', 404)
+        review = review_snapshot(originals, comparison, decision,
+                                 messages[-1]['content'], guard, reply, grounding)
         # Publish conversation state only after the final audit write succeeds.
         # Keep the per-conversation lock held until AuditedRoute finalizes it.
         def finalize(success):
             try:
                 if success and not session.expired(chats.clock()):
                     session.messages = new_messages
+                    session.reviews.append(review)
                     session.mapping = dict(mapping)
                     session.version += 1
                     session.touched = chats.clock()
@@ -217,7 +230,8 @@ def chat_turn(body: ChatTurn, request: Request):
                 'turns_remaining': MAX_TURNS - session.version - 1,
                 'idle_seconds_remaining': 900, 'status': 'complete',
                 'reply': restored, 'masked_user_message': messages[-1]['content'],
-                'policy': decision.model_dump(), 'guard': guard, 'grounding': grounding}
+                'policy': decision.model_dump(), 'guard': guard, 'grounding': grounding,
+                'privacy_review': review_display(review, body.text)}
     finally:
         if not deferred:
             mapping.clear()

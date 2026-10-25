@@ -255,3 +255,27 @@ class PostgresIntegrationTests(unittest.TestCase):
             finally:
                 with psycopg.connect(database_url) as connection:
                     connection.execute("DELETE FROM gateway_audit.events WHERE request_id = %s", (event.request_id,))
+
+    def test_public_feed_spans_testers_with_fixed_projection_and_order(self):
+        import psycopg
+        from psycopg.rows import dict_row
+        database_url = os.environ["AUDIT_TEST_DATABASE_URL"]
+        with patch.dict(os.environ, {"DATABASE_URL": database_url}):
+            PostgresAuditStore().initialize()
+        with psycopg.connect(database_url, row_factory=dict_row) as connection:
+            try:
+                expected = []
+                for index in range(105):
+                    request_id = uuid4()
+                    expected.insert(0, request_id)
+                    connection.execute(
+                        "INSERT INTO gateway_audit.events (request_id,endpoint,event_type,tester_id,occurred_at) "
+                        "VALUES (%s,'/analyze','started',%s,now() + interval '1 day' + %s * interval '1 second')",
+                        (request_id, 'alpha' if index % 2 else 'beta', index),
+                    )
+                rows = connection.execute("SELECT * FROM gateway_audit.public_latest_events()").fetchall()
+                self.assertEqual([row['request_id'] for row in rows], expected[:100])
+                self.assertEqual(set(rows[0]), {'occurred_at','request_id','endpoint','event_type',
+                                               'status_code','policy_action','duration_ms','request_source'})
+            finally:
+                connection.rollback()

@@ -1,9 +1,18 @@
 import json
 import unittest
-from app.chat_grounding import verify_answer, INSUFFICIENT
+from app.chat_grounding import verify_answer, answer_schema, INSUFFICIENT
 
 
 class GroundingTests(unittest.TestCase):
+    def test_schema_enumerates_only_user_sentences_and_bounds_candidates(self):
+        messages=[{'role':'user','content':'No fever. Takes 2.5 mg daily.'},
+                  {'role':'assistant','content':'Invented examination.'}]
+        props=answer_schema(messages)['properties']['evidence']['items']['properties']
+        self.assertEqual(props['source_id']['enum'],['U1'])
+        self.assertEqual(props['quote']['enum'],['No fever.','Takes 2.5 mg daily.'])
+        long=[{'role':'user','content':'\n'.join(f'Line {i}.' for i in range(300))}]
+        self.assertEqual(len(answer_schema(long)['properties']['evidence']['items']['properties']['quote']['enum']),200)
+
     def answer(self, quote, source='U1', messages=None):
         return verify_answer(json.dumps({'status':'answered','evidence':[
             {'source_id':source,'quote':quote}]}), messages or [{'role':'user','content':

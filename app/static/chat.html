@@ -8,6 +8,7 @@
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./styles.css">
   <link rel="stylesheet" href="./chat.css">
+  <script src="./key-controls.js" defer></script>
   <script src="./chat.js" defer></script>
 </head>
 <body>
@@ -25,20 +26,43 @@
   <div class="shell">
     <header class="topbar"><span>Workspace <span class="slash">/</span> <strong>Protected chat</strong></span><span class="service-status">LOCAL PRIVACY · CLOUD CONVERSATION</span></header>
     <main>
-      <div class="page-heading"><div><p class="eyebrow">CONTINUE THE RESEARCH</p><h1>Protected chat</h1><p class="subtitle">Ask follow-up questions. Every turn passes through local privacy checks.</p></div><span class="demo-badge">SYNTHETIC DATA ONLY</span></div>
-      <section class="connection-card" aria-label="Chat access">
-        <div class="connection-intro"><span class="step-number">01</span><div><h2>Tester access</h2><p>Temporary chat, isolated to your tester key.</p></div></div>
-        <form id="chat-connect" class="key-control"><label for="chat-key">API key</label><input id="chat-key" type="password" maxlength="128" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="Paste your tester API key"><div class="key-verification"><button class="primary-button" id="chat-open" type="submit">Connect to chat</button><button class="quiet-button" id="chat-sync" type="button">Reload conversation</button><button class="quiet-button" id="chat-end" type="button">End &amp; clear chat</button></div></form>
+      <div class="page-heading"><div><p class="eyebrow">PRIVATE BY DESIGN</p><h1>Protected chat</h1><p class="subtitle">Bring your research context. Ask a question. Continue the conversation.</p></div><span class="demo-badge">DEMO WORKSPACE</span></div>
+      <div class="notice"><span class="notice-icon" aria-hidden="true">i</span><div><strong>Research demo hosted on AWS. Use synthetic or de-identified notes only.</strong></div></div>
+      <section class="connection-card" aria-labelledby="chat-access-title">
+        <div class="connection-intro"><span class="step-number">01</span><div><h2 id="chat-access-title">Tester access</h2><p>Your key stays in this page and is sent only to this gateway.</p></div></div>
+        <form id="chat-connect" class="key-control">
+          <label for="chat-key">API key</label>
+          <div class="key-row"><input id="chat-key" type="password" maxlength="128" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="Paste your tester API key" aria-describedby="chat-key-help"><button id="chat-toggle-key" type="button" class="quiet-button" aria-pressed="false">Show</button><button id="chat-clear-key" type="button" class="quiet-button">Clear</button></div>
+          <div class="key-verification"><button class="primary-button" id="chat-open" type="submit">Verify key</button><p id="chat-key-status" class="key-status" role="status" aria-live="polite">Enter your key, then select Verify key.</p></div>
+          <span id="chat-key-help" class="field-hint">Verifying opens your protected chat. Stored only in this page; cleared when you leave or after 15 minutes idle.</span>
+          <button class="quiet-button" id="chat-end" type="button">End session</button>
+        </form>
       </section>
-      <section class="panel chat-panel" aria-labelledby="chat-heading">
-        <div class="panel-heading"><div class="title-group"><span class="step-number">02</span><h2 id="chat-heading">Research conversation</h2></div><span id="chat-limits">20 turns · 15-minute idle expiry</span></div>
-        <p id="chat-status" role="status" aria-live="polite">Connect with your tester key to begin or resume your active chat.</p>
-        <div id="chat-shield" hidden><p>Conversation hidden while this page was unfocused.</p><button id="chat-resume" type="button" class="quiet-button">Show conversation</button></div>
-        <div id="chat-private">
-          <div id="chat-messages" role="log" aria-label="Conversation" aria-live="polite"><p class="chat-empty">Your approved conversation will appear here.</p></div>
-          <form id="chat-compose"><label for="chat-message">Your message</label><textarea id="chat-message" rows="4" maxlength="40000" autocomplete="off" spellcheck="false" placeholder="Enter a synthetic note or ask a follow-up question…" disabled></textarea><div class="chat-actions"><button id="chat-send" type="submit" class="primary-button" disabled>Send message →</button><button id="chat-example" type="button" class="quiet-button">Load synthetic example</button></div><p class="field-hint">Answers quote verified source excerpts. Blocked messages are not added to approved history.</p></form>
-        </div>
-      </section>
+      <div id="chat-shield" class="panel" hidden><h2>Conversation hidden</h2><p>Your message and conversation are hidden while you are away.</p><button id="chat-resume" type="button" class="primary-button">Resume workspace</button></div>
+      <div id="chat-private" class="workspace-grid">
+        <section class="panel input-panel" aria-labelledby="chat-input-title">
+          <div class="panel-heading"><div class="title-group"><span class="step-number">02</span><h2 id="chat-input-title">Prepare your request</h2></div><span class="panel-tag">INPUT</span></div>
+          <form id="chat-compose">
+            <div class="workflow-block"><p class="chat-workflow-label">PROTECTED CONVERSATION</p><p class="chat-workflow-help">Start with a note, then ask follow-up questions. Every message passes through local privacy checks.</p></div>
+            <div class="note-block">
+              <div class="examples-card"><div class="chat-example-heading"><h3>Start with a synthetic example</h3><span class="optional">optional</span></div><p class="chat-example-help">Try a routine follow-up with a fictional patient and contact details.</p><button id="chat-example" type="button" class="quiet-button">Load example</button></div>
+              <div class="note-heading"><label for="chat-message">Your note or follow-up question</label></div>
+              <textarea id="chat-message" rows="10" maxlength="40000" autocomplete="off" spellcheck="false" placeholder="Enter a synthetic clinical note or ask about your conversation…" aria-describedby="chat-input-help" disabled></textarea>
+              <div id="chat-input-help" class="input-footer"><span>Plain text · Unicode supported</span><span>Up to 20,000 characters</span></div>
+            </div>
+            <div class="form-actions"><button id="chat-send" type="submit" class="primary-button" disabled>Send message <span aria-hidden="true">→</span></button></div>
+            <p class="limits-note">Answers quote verified source excerpts from your approved conversation.</p>
+          </form>
+        </section>
+        <section class="panel results-panel chat-results" aria-labelledby="chat-heading">
+          <div class="panel-heading"><div class="title-group"><span class="step-number">03</span><h2 id="chat-heading">Review the conversation</h2></div><span class="panel-tag">OUTPUT</span></div>
+          <div class="chat-result-toolbar"><span id="chat-limits">20 turns · 15-minute idle expiry</span><button class="quiet-button" id="chat-sync" type="button">Reload conversation</button></div>
+          <p id="chat-status" class="chat-status" role="status" aria-live="polite">Connect with your tester key to begin or resume your active chat.</p>
+          <div class="empty-state chat-empty-state"><div class="document-icon" aria-hidden="true">≡<span>✓</span></div><h3>A conversation with context</h3><p>Send a note to see a source-backed answer.<br>Then ask a question to explore it further.</p><div class="empty-steps"><span>Check</span><i>→</i><span>Mask</span><i>→</i><span>Discuss</span></div></div>
+          <div id="chat-blocked" aria-label="Latest blocked attempt"></div>
+          <div id="chat-messages" role="log" aria-label="Conversation" aria-live="polite"></div>
+        </section>
+      </div>
       <footer class="page-footer"><span>Local detection · Token masking · Policy blocking</span><span>Expires after 15 minutes idle or 1 hour total. Server restart clears chats.</span></footer>
     </main>
   </div>

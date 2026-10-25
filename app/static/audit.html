@@ -25,24 +25,16 @@
   <div class="shell">
     <header class="topbar"><span>Workspace <span class="slash">/</span> <strong>Audit activity</strong></span><span class="service-status">POSTGRESQL AUDIT TRAIL</span></header>
     <main>
-      <div class="page-heading"><div><p class="eyebrow">TRACE THE REQUEST</p><h1>Audit activity</h1><p class="subtitle">See your requests recorded, from start to outcome.</p></div><span class="demo-badge">LATEST 100 EVENTS</span></div>
-      <section class="connection-card" aria-label="Audit access">
-        <div class="connection-intro"><span class="step-number">01</span><div><h2>Tester access</h2><p>Your key stays in this page. Only your tester’s events are shown.</p></div></div>
-        <form id="audit-connect" class="audit-access key-control">
-          <label for="audit-key">API key</label>
-          <input id="audit-key" type="password" maxlength="128" autocomplete="off" spellcheck="false" placeholder="Paste your tester API key" autocapitalize="off" required>
-          <div class="key-verification"><button id="audit-load" class="primary-button" type="submit">Connect &amp; load</button><button id="audit-clear" class="quiet-button" type="button">Clear session</button></div>
-        </form>
-      </section>
+      <div class="page-heading"><div><p class="eyebrow">TRACE THE REQUEST</p><h1>Audit activity</h1><p class="subtitle">See the latest activity across all testers, from start to outcome.</p></div><span class="demo-badge">LATEST 100 EVENTS</span></div>
       <section class="panel audit-panel" aria-labelledby="activity-heading">
-        <div class="panel-heading"><div><div class="title-group"><span class="step-number">02</span><h2 id="activity-heading">Recorded events <span id="audit-count">0</span></h2></div><p id="audit-updated">No records loaded yet</p></div><button id="audit-refresh" type="button" class="quiet-button" disabled>Refresh now</button></div>
-        <p id="audit-status" class="audit-message" role="status" aria-live="polite">Connect to view your audit trail.</p>
+        <div class="panel-heading"><div><div class="title-group"><span class="step-number">01</span><h2 id="activity-heading">Recorded events <span id="audit-count">0</span></h2></div><p id="audit-updated">No records loaded yet</p></div><button id="audit-refresh" type="button" class="quiet-button" disabled>Refresh now</button></div>
+        <p id="audit-status" class="audit-message" role="status" aria-live="polite">Loading the public audit feed…</p>
         <div class="table-wrap audit-table" tabindex="0" aria-label="Audit events, newest first">
-          <table><caption class="sr-only">Latest audit events for your tester, newest first</caption><thead><tr><th scope="col">Time (local)</th><th scope="col">Request ID</th><th scope="col">Endpoint</th><th scope="col">Event</th><th scope="col">Decision</th><th scope="col">HTTP</th><th scope="col">Duration</th><th scope="col">Source</th></tr></thead><tbody id="audit-rows"></tbody></table>
+          <table><caption class="sr-only">Latest audit events across all testers, newest first</caption><thead><tr><th scope="col">Time (local)</th><th scope="col">Request ID</th><th scope="col">Endpoint</th><th scope="col">Event</th><th scope="col">Decision</th><th scope="col">HTTP</th><th scope="col">Duration</th><th scope="col">Source</th></tr></thead><tbody id="audit-rows"></tbody></table>
         </div>
-        <div class="audit-footnote">Refreshes every 10 minutes while this tab is visible. Manual and automatic refreshes share a limit of 2 per minute. Each request can create a started event and a completed or failed event. Clinical text and API keys are never shown.</div>
+        <div class="audit-footnote">Public feed · No API key required. Refreshes every minute while this tab is visible. Manual refresh is available every 30 seconds; server limits also apply. Each request can create a started event and a completed or failed event. Clinical text, API keys, and tester identities are never shown.</div>
       </section>
-      <footer class="page-footer"><span>Audit activity is a periodic snapshot, not a live stream.</span><span>Sessions clear after 15 minutes without interaction.</span></footer>
+      <footer class="page-footer"><span>Audit activity is a periodic snapshot, not a live stream.</span><span>Showing the latest 100 events across all testers.</span></footer>
     </main>
   </div>
 </body>

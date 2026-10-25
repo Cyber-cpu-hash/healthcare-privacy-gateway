@@ -28,7 +28,7 @@ class RequestLimiter:
 
     def __init__(self, max_body_bytes=102400, requests_per_minute=10,
                  max_concurrent=2, body_timeout_seconds=15, clock=monotonic,
-                 auth_failures_per_minute=20, max_auth_clients=4096):
+                 auth_failures_per_minute=20, max_auth_clients=4096, max_clients=4096):
         self.max_body_bytes = max_body_bytes
         self.requests_per_minute = requests_per_minute
         self.max_concurrent = max_concurrent
@@ -36,6 +36,7 @@ class RequestLimiter:
         self.clock = clock
         self._lock = threading.Lock()
         self._requests = {}
+        self.max_clients = max_clients
         self._active = 0
         self.auth_failures_per_minute = auth_failures_per_minute
         self.max_auth_clients = max_auth_clients
@@ -82,6 +83,8 @@ class RequestLimiter:
                     history.popleft()
                 if not history:
                     del self._requests[key]
+            if key_id not in self._requests and len(self._requests) >= self.max_clients:
+                return 503, 60
             history = self._requests.setdefault(key_id, deque())
             if len(history) >= self.requests_per_minute:
                 return 429, max(1, math.ceil(60 - (now - history[0])))
@@ -115,6 +118,31 @@ class RequestLimitsMiddleware:
                 headers["Retry-After"] = str(retry_after)
             await JSONResponse({"detail": detail}, status_code=status, headers=headers)(scope, receive, send)
 
+        if audit_read:
+            # ASGI peer identity only; Uvicorn trusts forwarded addresses solely
+            # from the configured Nginx proxy, which overwrites client headers.
+            client = request.client.host if request.client else 'unknown'
+            public_limiter = scope['app'].state.audit_read_limiter
+            global_limiter = scope['app'].state.audit_global_limiter
+            denial = public_limiter.admit(client)
+            if denial:
+                status, retry_after = denial
+                await reject(status, 'Audit refresh limit reached. Please try again later.', retry_after)
+                return
+            try:
+                denial = global_limiter.admit('public-audit')
+                if denial:
+                    status, retry_after = denial
+                    await reject(status, 'Audit feed is busy. Please try again later.', retry_after)
+                    return
+                try:
+                    await self.app(scope, receive, send)
+                finally:
+                    global_limiter.release()
+            finally:
+                public_limiter.release()
+            return
+
         api_keys = request.headers.getlist("X-API-Key")
         api_key = api_keys[0] if len(api_keys) == 1 else None
         try:
@@ -132,20 +160,6 @@ class RequestLimitsMiddleware:
                     await reject(429, "Too many failed authentication attempts", retry_after)
                     return
             await reject(exc.status_code, exc.detail)
-            return
-
-        if audit_read:
-            audit_limiter = scope['app'].state.audit_read_limiter
-            denial = audit_limiter.admit(request.state.security_tester)
-            if denial:
-                status, retry_after = denial
-                request.state.security_failure = 'rate_limited' if status == 429 else 'capacity_exceeded'
-                await reject(status, 'Audit refresh limit reached. Please try again later.', retry_after)
-                return
-            try:
-                await self.app(scope, receive, send)
-            finally:
-                audit_limiter.release()
             return
 
         if request.headers.get("Content-Encoding", "identity").lower() != "identity":

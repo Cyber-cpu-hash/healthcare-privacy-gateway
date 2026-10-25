@@ -82,7 +82,8 @@ app = FastAPI(
 app.state.chat_store = ChatStore()
 app.state.audit_store = create_audit_store()
 app.state.request_limiter = RequestLimiter.from_environment()
-app.state.audit_read_limiter = RequestLimiter(requests_per_minute=2, max_concurrent=1)
+app.state.audit_read_limiter = RequestLimiter(requests_per_minute=30, max_concurrent=2)
+app.state.audit_global_limiter = RequestLimiter(requests_per_minute=120, max_concurrent=2)
 app.add_middleware(RequestLimitsMiddleware)
 app.add_middleware(SecurityEventsMiddleware)
 processing = APIRouter(
@@ -112,7 +113,7 @@ def health_check():
     }
 
 
-@app.get('/audit/events', dependencies=[Security(api_key_header)])
+@app.get('/audit/events')
 def audit_events(request: Request):
     from datetime import datetime, timezone
     from fastapi.encoders import jsonable_encoder
@@ -124,7 +125,10 @@ def audit_events(request: Request):
     if not isinstance(store, PostgresAuditStore):
         return JSONResponse({'detail': 'Audit logging is unavailable'}, status_code=503, headers=headers)
     try:
-        events = store.latest_events(request.state.security_tester)
+        rows = store.public_latest_events()
+        public_fields = ('occurred_at', 'request_id', 'endpoint', 'event_type',
+                         'status_code', 'policy_action', 'duration_ms', 'request_source')
+        events = [{name: row.get(name) for name in public_fields} for row in rows[:100]]
     except AuditUnavailable:
         return JSONResponse({'detail': 'Audit logging is unavailable'}, status_code=503, headers=headers)
     return JSONResponse(jsonable_encoder({

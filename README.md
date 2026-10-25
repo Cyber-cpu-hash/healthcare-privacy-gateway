@@ -288,29 +288,27 @@ implemented here. No AWS resources have been provisioned or connected.
 ### Demo audit viewer
 
 Open **Audit activity** from the research workspace, or visit `/app/audit.html`.
-Enter a tester API key to see that tester's latest 100 events, newest first.
-Started and outcome records are separate events. The viewer displays timestamps,
+The public demo feed shows the latest 100 events across all testers, newest first,
+without an API key. Started and outcome records are separate events. Only timestamps,
 request IDs, endpoints, event types, routing decisions, HTTP status, duration,
-and request source; it does not expose note text, model metadata, or credentials.
-Audit viewing does not itself create clinical audit events.
+and request source are exposed. Tester identities, clinical text, token mappings,
+model metadata, and credentials are excluded. Viewing does not create audit events.
 
-`GET /audit/events` requires `X-API-Key`. The tester identity comes only from
-authentication; query filters are rejected. Two reads per rolling minute per
-tester are allowed, with one audit read in flight globally. Excess requests return
-429 with `Retry-After`. These counters are separate from processing quotas and
-are in memory for the current single-worker deployment; use shared limiting
-before scaling to multiple workers. Restarting the gateway resets these counters.
+`GET /audit/events` rejects query filters. Limits are 30 reads per rolling minute
+per IP, 120 globally, and two concurrent reads. Counters are bounded, separate
+from processing quotas, and in memory for the single-worker deployment; use shared
+limiting before scaling to multiple workers. Restarting resets counters.
+Processing and chat endpoints still require API keys.
 
-The page refreshes every ten minutes while visible, supports manual refresh,
-and clears the key and records after fifteen minutes without interaction.
-Keys are kept in memory only, and a new tab requires entering the key again.
-Both UI and API responses use `Cache-Control: no-store`. Unavailable auditing
-returns 503 rather than a misleading empty history.
+The page refreshes every minute while visible. Manual refresh has a 30-second
+cooldown and respects server Retry-After responses. UI and API responses use
+`Cache-Control: no-store`. Database failures return 503 and leave previously
+loaded rows visibly marked as stale.
 
-Apply `sql/007_audit_feed.sql` as database owner, then grant the runtime role
-only `EXECUTE ON FUNCTION gateway_audit.latest_events(text)`. Do not grant table
-SELECT, UPDATE, or DELETE for this feature. The function uses a fixed search path,
-an indexed tester filter, explicit columns, and a fixed 100-event limit.
+Apply `sql/009_public_audit_feed.sql` as database owner, then grant the runtime role
+only `EXECUTE ON FUNCTION gateway_audit.public_latest_events()`. Do not grant table
+SELECT, UPDATE, or DELETE. The function uses a fixed search path, indexed ordering,
+explicit columns, and a fixed 100-event limit.
 
 ### Stored fields
 

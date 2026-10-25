@@ -90,6 +90,48 @@ class ChatTests(unittest.TestCase):
         self.assertNotIn('Jane Doe',json.dumps([e.model_metadata for e in self.audit.events]))
         self.assertEqual(len(self.audit.local),2)
 
+    def test_turn_privacy_details_are_scoped_and_survive_owner_reload(self):
+        self.cloud.return_value['text'] = json.dumps({'status':'answered','evidence':[
+            {'source_id':'U1','quote':'[PERSON_001] attended a routine visit.'}]})
+        first = self.turn().json()
+        review = first['privacy_review']
+        self.assertEqual(review['masked_user_message'], '[PERSON_001] attended a routine visit.')
+        self.assertIn('[PERSON_001]', review['validated_model_response'])
+        self.assertEqual(review['detectors']['local_llm']['entities'][0]['value'], 'Jane Doe')
+        self.assertEqual(review['guard']['status'], 'passed')
+        self.assertNotIn('Jane Doe', json.dumps(self.chats._sessions['one'].reviews))
+        second = self.turn('John Smith attended.', version=1).json()['privacy_review']
+        self.assertEqual([e['value'] for e in second['detectors']['local_llm']['entities']], ['John Smith'])
+        self.assertEqual(self.state().json()['reviews'], [review, second])
+        self.assertNotIn('Jane Doe', json.dumps([e.model_metadata for e in self.audit.events]))
+        self.assertEqual(self.state(headers={'X-API-Key':'b'*40}).status_code,404)
+        session = self.chats._sessions['one']
+        self.client.post('/chat/close',json={'conversation_id':self.id})
+        self.assertEqual(session.reviews, [])
+
+    def test_blocked_details_do_not_run_extra_inference_or_persist(self):
+        review = self.turn('SSN: 123-45-6789.').json()['privacy_review']
+        self.assertIsNone(review['masked_user_message'])
+        self.assertIsNone(review['validated_model_response'])
+        self.assertEqual(review['detectors']['local_llm']['status'], 'not_run')
+        self.llm.assert_not_called(); self.cloud.assert_not_called()
+        self.assertEqual(self.state().json()['reviews'], [])
+        self.llm.side_effect=lambda text,reserve:(reserve() and [],{'model_id':'gemma3:12b'})
+        review=self.turn().json()['privacy_review']
+        self.assertEqual(review['guard']['status'],'blocked')
+        self.assertEqual(review['detectors']['presidio']['entities'][0]['value'],'Jane Doe')
+        self.assertIsNone(review['validated_model_response'])
+        self.assertEqual(self.state().json()['reviews'], [])
+
+    def test_rejected_output_and_failed_audit_do_not_expose_diagnostics(self):
+        self.cloud.return_value['text'] = 'SECRET_UNVALIDATED_MODEL_OUTPUT'
+        response=self.turn()
+        self.assertNotIn('SECRET_UNVALIDATED_MODEL_OUTPUT',response.text)
+        self.assertEqual(response.json()['privacy_review']['validated_model_response'], INSUFFICIENT)
+        self.audit.final_failure=True
+        self.assertEqual(self.turn('John Smith returned.', version=1).status_code,503)
+        self.assertEqual(len(self.chats._sessions['one'].reviews),1)
+
     def test_secondary_identity_gets_new_token(self):
         self.turn()
         self.turn('John Smith met Jane Doe.',version=1)

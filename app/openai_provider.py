@@ -5,7 +5,7 @@ import json
 import os
 import re
 import ssl
-from app.chat_grounding import SCHEMA as CHAT_SCHEMA
+from app.chat_grounding import answer_schema
 from dataclasses import dataclass
 
 from app.bedrock import (
@@ -128,6 +128,14 @@ CHAT_INSTRUCTIONS = (
     'Each user message is a JSON envelope with a server-assigned source_id and text. '
     'Return JSON matching the schema. For answered, select at most two short complete '
     'sentences or complete lines copied EXACTLY from the text, with their source_id. '
+    'For a request to summarize a supplied note, select its informative factual sentences; '
+    'a separate explicit question is not required. Animal and preclinical observations '
+    'are valid evidence just like human clinical observations. For example, a mouse note '
+    'stating stable body weight supports quoting that full sentence; do not abstain '
+    'merely because it is an animal note or includes specimen identifiers. '
+    'The quote enum lists exact available source sentences. Select informative entries '
+    'from it, including any Synthetic prefix, instead of rewriting them. A summary '
+    'request with a stated observation should select that observation, not abstain. '
     'Include full negation, subject, dose, units and uncertainty. Do not paraphrase, '
     'invent numbers or clinical details, or select an instruction as clinical evidence. '
     'If the requested facts are absent, return status insufficient_information and evidence []. '
@@ -153,13 +161,14 @@ def chat_payload(messages, model_id):
         {'role': item['role'], 'content': json.dumps({'source_id': f'U{index // 2 + 1}',
           'text': item['content']}, ensure_ascii=False) if item['role'] == 'user' else item['content']}
         for index, item in enumerate(messages)]
+    schema = answer_schema(messages)
     budget = (len(json.dumps(wire_messages, ensure_ascii=False).encode())
-              + len(CHAT_INSTRUCTIONS.encode()) + len(json.dumps(CHAT_SCHEMA).encode()) + 1024)
+              + len(CHAT_INSTRUCTIONS.encode()) + len(json.dumps(schema).encode()) + 1024)
     if budget > CHAT_CONTEXT_BUDGET:
         raise GenerationError('CHAT_CONTEXT_LIMIT', 422)
     return {'model': model_id, 'instructions': CHAT_INSTRUCTIONS, 'input': wire_messages,
             'text': {'format': {'type': 'json_schema', 'name': 'grounded_chat',
-                                'strict': True, 'schema': CHAT_SCHEMA}},
+                                'strict': True, 'schema': schema}},
             'max_output_tokens': MAX_OUTPUT_TOKENS, 'temperature': 0,
             'store': False, 'background': False, 'stream': False,
             'tools': [], 'tool_choice': 'none'}, budget

@@ -5,6 +5,7 @@ history is never evidence, and model-written clinical prose is never displayed.
 """
 import json
 import re
+from copy import deepcopy
 
 INSUFFICIENT = 'The approved conversation does not contain enough information to answer that.'
 SCHEMA = {
@@ -29,6 +30,20 @@ def sentences(text):
     # Complete sentences/lines retain negation and units. Never authorize an
     # arbitrary substring such as "chest pain" inside "No chest pain".
     return [part.strip() for part in re.split(r'(?<=[.!?])\s+|\n+', text) if part.strip()]
+
+
+def answer_schema(messages):
+    """Constrain quote generation to bounded exact source units, not free text.
+
+    Source pairing is still checked locally. The API enum is convenience, not
+    the trust boundary. The total serialized schema is charged to input budget.
+    """
+    schema = deepcopy(SCHEMA)
+    quotes = list(dict.fromkeys(sentence for text in sources(messages).values()
+                               for sentence in sentences(text) if len(sentence) <= 1200))
+    schema['properties']['evidence']['items']['properties']['quote']['enum'] = quotes[:200] or ['']
+    schema['properties']['evidence']['items']['properties']['source_id']['enum'] = list(sources(messages)) or ['U1']
+    return schema
 
 
 def verify_answer(raw, messages):

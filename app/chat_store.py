@@ -24,6 +24,7 @@ class Conversation:
     closed: bool = False
     messages: list = field(default_factory=list)
     mapping: dict = field(default_factory=dict)
+    reviews: list = field(default_factory=list)
     lock: object = field(default_factory=threading.Lock)
 
     def expired(self, now):
@@ -32,6 +33,7 @@ class Conversation:
     def clear(self):
         self.messages.clear()
         self.mapping.clear()
+        self.reviews.clear()
 
 
 class ChatStore:
