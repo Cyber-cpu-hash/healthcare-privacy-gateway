@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Protected Chat · Privacy Gateway</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./chat.css">
+  <script src="./chat.js" defer></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <a class="brand" href="/" aria-label="Privacy Gateway home"><span class="brand-mark">+</span><span>Privacy<br><strong>Gateway</strong></span></a>
+    <div class="sidebar-label">RESEARCH TOOLS</div>
+    <nav class="tools-nav" aria-label="Research tools">
+      <a class="nav-link" href="/app/"><span aria-hidden="true">▦</span> Research workspace</a>
+      <a class="nav-link" href="/app/audit.html"><span aria-hidden="true">≡</span> Audit activity</a>
+      <a class="nav-link nav-current" href="/app/chat.html" aria-current="page"><span aria-hidden="true">◇</span> Protected chat</a>
+      <a class="nav-link" href="/docs"><span aria-hidden="true">↗</span> API documentation</a>
+    </nav>
+    <div class="sidebar-bottom"><span class="small-dot"></span> Prototype environment<span class="version">GATEWAY / 0.2</span></div>
+  </aside>
+  <div class="shell">
+    <header class="topbar"><span>Workspace <span class="slash">/</span> <strong>Protected chat</strong></span><span class="service-status">LOCAL PRIVACY · CLOUD CONVERSATION</span></header>
+    <main>
+      <div class="page-heading"><div><p class="eyebrow">CONTINUE THE RESEARCH</p><h1>Protected chat</h1><p class="subtitle">Ask follow-up questions. Every turn passes through local privacy checks.</p></div><span class="demo-badge">SYNTHETIC DATA ONLY</span></div>
+      <section class="connection-card" aria-label="Chat access">
+        <div class="connection-intro"><span class="step-number">01</span><div><h2>Tester access</h2><p>Temporary chat, isolated to your tester key.</p></div></div>
+        <form id="chat-connect" class="key-control"><label for="chat-key">API key</label><input id="chat-key" type="password" maxlength="128" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="Paste your tester API key"><div class="key-verification"><button class="primary-button" id="chat-open" type="submit">Connect to chat</button><button class="quiet-button" id="chat-sync" type="button">Reload conversation</button><button class="quiet-button" id="chat-end" type="button">End &amp; clear chat</button></div></form>
+      </section>
+      <section class="panel chat-panel" aria-labelledby="chat-heading">
+        <div class="panel-heading"><div class="title-group"><span class="step-number">02</span><h2 id="chat-heading">Research conversation</h2></div><span id="chat-limits">20 turns · 15-minute idle expiry</span></div>
+        <p id="chat-status" role="status" aria-live="polite">Connect with your tester key to begin or resume your active chat.</p>
+        <div id="chat-shield" hidden><p>Conversation hidden while this page was unfocused.</p><button id="chat-resume" type="button" class="quiet-button">Show conversation</button></div>
+        <div id="chat-private">
+          <div id="chat-messages" role="log" aria-label="Conversation" aria-live="polite"><p class="chat-empty">Your approved conversation will appear here.</p></div>
+          <form id="chat-compose"><label for="chat-message">Your message</label><textarea id="chat-message" rows="4" maxlength="40000" autocomplete="off" spellcheck="false" placeholder="Enter a synthetic note or ask a follow-up question…" disabled></textarea><div class="chat-actions"><button id="chat-send" type="submit" class="primary-button" disabled>Send message →</button><button id="chat-example" type="button" class="quiet-button">Load synthetic example</button></div><p class="field-hint">Answers quote verified source excerpts. Blocked messages are not added to approved history.</p></form>
+        </div>
+      </section>
+      <footer class="page-footer"><span>Local detection · Token masking · Policy blocking</span><span>Expires after 15 minutes idle or 1 hour total. Server restart clears chats.</span></footer>
+    </main>
+  </div>
+</body>
+</html>

@@ -7,6 +7,7 @@ from presidio_analyzer import (
     PatternRecognizer
 )
 from app.masking import mask_phi, resolve_overlaps
+from app.phi_exclusions import exclude_false_positive
 
 analyzer = AnalyzerEngine()
 
@@ -73,5 +74,5 @@ def detect_phi(text: str):
     return [
         {**entity, "value": text[entity["start"]:entity["end"]],
          "score": round(entity["score"], 3)}
-        for entity in resolve_overlaps(entities)
+        for entity in resolve_overlaps([item for item in entities if not exclude_false_positive(text, item)])
     ]

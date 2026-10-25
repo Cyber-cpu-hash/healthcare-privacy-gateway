@@ -102,7 +102,7 @@ class RequestLimitsMiddleware:
 
     async def __call__(self, scope, receive, send):
         audit_read = scope['type'] == 'http' and scope['method'] == 'GET' and scope['path'].rstrip('/') == '/audit/events'
-        if not audit_read and (scope["type"] != "http" or scope["method"] != "POST" or scope["path"].rstrip("/") not in {"/analyze", "/simulate", "/generate", "/auth/verify"}):
+        if not audit_read and (scope["type"] != "http" or scope["method"] != "POST" or scope["path"].rstrip("/") not in {"/analyze", "/simulate", "/generate", "/auth/verify", '/chat/open', '/chat/state', '/chat/turn', '/chat/close'}):
             await self.app(scope, receive, send)
             return
 

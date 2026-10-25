@@ -42,7 +42,7 @@ class Rule(BaseModel):
 class Policy(BaseModel):
     model_config = ConfigDict(extra='forbid', strict=True, frozen=True)
     version: str = Field(pattern=r'^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$')
-    approved_contexts: list[Literal['analyze:local', 'simulate:local', 'generate:openai', 'generate:bedrock']] = Field(min_length=1, max_length=4)
+    approved_contexts: list[Literal['analyze:local', 'simulate:local', 'generate:openai', 'generate:bedrock', 'chat:openai']] = Field(min_length=1, max_length=5)
     rules: list[Rule] = Field(min_length=1, max_length=32)
 
     @model_validator(mode='after')
@@ -99,6 +99,17 @@ def matching_rules(policy, text, entities):
         raise PolicyUnavailable() from None
 
 
+def contains_ssn(text):
+    """Conservative SSN format/context check, independent of model labels."""
+    normalized = classification_text(text)
+    # Include Unicode decimal digits and hyphens. Invalid example numbers still
+    # block: an SSN disclosure policy is not an SSN validity checker.
+    formatted = r'(?<!\w)\d{3}[\s\p{Pd}]+\d{2}[\s\p{Pd}]+\d{4}(?!\w)'
+    labeled = r'\b(?:ssn|social[\s_-]+security(?:[\s_-]+number)?)\b[\s:#=\p{Pd}]{0,16}\d{9}(?!\w)'
+    return bool(regex.search(formatted, normalized, timeout=0.02)
+                or regex.search(labeled, normalized, timeout=0.02))
+
+
 def decide(text, entities, workflow, destination):
     policy, digest = load_policy()
     context = f'{workflow}:{destination}'
@@ -107,10 +118,14 @@ def decide(text, entities, workflow, destination):
                               matched_rule_ids=['SYSTEM_CONTEXT_DENIED'], context='unapproved')
     matches = matching_rules(policy, text, entities)
     ids = [rule.id for rule in matches]
+    kinds = {kind for entity in entities for kind in entity.get('source_entity_types', [entity['entity_type']])}
+    mandatory_ssn_block = contains_ssn(text) or 'US_SSN' in kinds
+    if mandatory_ssn_block:
+        ids.append('SYSTEM_BLOCK_SSN')
     # Unconditional safety floor: identifiers cannot be allowed through by config.
     if entities:
         ids.append('SYSTEM_MASK_IDENTIFIERS')
-    action = 'BLOCK' if any(rule.action == 'BLOCK' for rule in matches) else 'MASK' if matches or entities else 'ALLOW'
+    action = 'BLOCK' if mandatory_ssn_block or any(rule.action == 'BLOCK' for rule in matches) else 'MASK' if matches or entities else 'ALLOW'
     return PolicyDecision(version=policy.version, sha256=digest, action=action,
                           matched_rule_ids=ids or ['SYSTEM_ALLOW_APPROVED'], context=context,
                           sensitivity=list(dict.fromkeys(rule.category for rule in matches if rule.category)))

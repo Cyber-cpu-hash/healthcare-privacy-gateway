@@ -242,7 +242,8 @@ function render(data, workflow, elapsed, requestId) {
   let reason;
   if (data.policy_action === 'BLOCK') {
     reason = ruleIds.includes('SYSTEM_CONTEXT_DENIED') ? 'This workflow or destination is not approved by the configured policy.'
-      : ruleIds.includes('BLOCK_SSN') ? 'A Social Security number matched a blocking rule.'
+      : ruleIds.includes('SYSTEM_BLOCK_RESIDUAL_PHI') ? 'Presidio found identifiers not covered by the LLM masks. Nothing was sent to the cloud.'
+      : (ruleIds.includes('BLOCK_SSN') || ruleIds.includes('SYSTEM_BLOCK_SSN')) ? 'A Social Security number matched a blocking rule.'
       : topics.length ? `A blocking rule matched sensitive content: ${topics.join(', ')}.`
       : 'A configured blocking rule matched this request.';
   } else {
@@ -257,8 +258,9 @@ function render(data, workflow, elapsed, requestId) {
     const comparison = data.detection_comparison;
     detectionTable('Local LLM — primary masking', comparison.local_llm.entities,
       'Model-estimated confidence, not measured accuracy. These findings determine the tokens in the masked note.');
-    detectionTable('Microsoft Presidio — comparison', comparison.presidio.entities,
-      'Presidio confidence scores, not measured accuracy. Comparison only; these findings do not change masking. Scores from the two detectors are not directly comparable.');
+    detectionTable('Microsoft Presidio — independent check', comparison.presidio.entities,
+      'Presidio confidence scores, not measured accuracy. Findings do not change LLM masks, but uncovered identifiers block cloud forwarding. Detector scores are not directly comparable.');
+    if (comparison.cloud_guard) section('Cloud forwarding check', comparison.cloud_guard.status === 'blocked' ? 'Blocked: identifiers remain outside the LLM masks. No cloud request was sent.' : 'Passed the independent Presidio check.');
   } else if (workflow === 'analyze') {
     detectionTable('Detected entities', data.phi_detected || [], 'Detector confidence scores.');
   }
@@ -326,6 +328,7 @@ form.addEventListener('submit', async event => {
       let message = messages[response.status] || 'The request could not be completed. Please try again later.';
       const failure = await response.json().catch(() => null);
       const detectionErrors = {
+        PHI_GUARD_UNAVAILABLE: 'The independent PHI check is unavailable. No cloud request was sent.',
         PHI_DETECTION_UNAVAILABLE: 'The local LLM did not return valid PHI findings. No cloud request was sent.',
         PHI_DETECTION_BUSY: 'The local PHI detector is busy. No cloud request was sent. Try again shortly.',
         PHI_DETECTION_DAILY_LIMIT: 'Your daily local PHI detection allowance is used up. It resets at midnight UTC. No cloud request was sent.',

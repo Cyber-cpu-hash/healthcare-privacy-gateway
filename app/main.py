@@ -1,4 +1,6 @@
 import os
+import asyncio
+from contextlib import asynccontextmanager, suppress
 from fastapi import APIRouter, FastAPI, Request, Security
 
 from app.models import (
@@ -32,6 +34,9 @@ from app.frontend import frontend
 from app.local_review_budget import review_for_request as review_privacy
 from app.local_review_budget import reserve_for_request
 from app import llm_phi
+from app.cloud_guard import check as check_cloud_guard
+from app.chat_store import ChatStore
+from app.chat_routes import router as chat_router
 
 
 def detect_for_request(text, request):
@@ -52,11 +57,29 @@ def detect_for_request(text, request):
     return entities, comparison
 
 
+@asynccontextmanager
+async def lifespan(application):
+    async def cleanup_chats():
+        while True:
+            await asyncio.sleep(30)
+            application.state.chat_store.cleanup()
+    cleanup = asyncio.create_task(cleanup_chats())
+    try:
+        yield
+    finally:
+        cleanup.cancel()
+        with suppress(asyncio.CancelledError):
+            await cleanup
+        application.state.chat_store.clear_all()
+
+
 app = FastAPI(
     title="Healthcare Privacy Gateway",
     description="PHI detection and HCS classification gateway",
-    version="0.2.0"
+    version="0.2.0",
+    lifespan=lifespan,
 )
+app.state.chat_store = ChatStore()
 app.state.audit_store = create_audit_store()
 app.state.request_limiter = RequestLimiter.from_environment()
 app.state.audit_read_limiter = RequestLimiter(requests_per_minute=2, max_concurrent=1)
@@ -211,6 +234,20 @@ def generate_request(request: GenerationRequest, http_request: Request):
     store = http_request.app.state.audit_store
     if not isinstance(store, PostgresAuditStore):
         raise GenerationError("GENERATION_REQUIRES_POSTGRES")
+    # Reject known duplicate/over-budget operations before any local inference
+    # or local-review reservation. The final atomic reservation still applies.
+    try:
+        eligibility = store.generation_eligibility(
+            http_request.state.audit_tester_id, request.operation_id, settings.daily_requests,
+        )
+    except AuditUnavailable:
+        raise GenerationError("GENERATION_AUDIT_UNAVAILABLE") from None
+    if eligibility == 'duplicate':
+        raise GenerationError('GENERATION_ALREADY_ATTEMPTED', 409)
+    if eligibility == 'budget':
+        raise GenerationError('GENERATION_DAILY_LIMIT', 429)
+    if eligibility != 'eligible':
+        raise GenerationError('GENERATION_AUDIT_UNAVAILABLE')
     entities, comparison = detect_for_request(request.text, http_request)
     destination = 'openai' if isinstance(settings, OpenAISettings) else 'bedrock' if isinstance(settings, BedrockSettings) else None
     decision = decide(request.text, entities, 'generate', destination)
@@ -218,25 +255,24 @@ def generate_request(request: GenerationRequest, http_request: Request):
     record_decision(http_request, entities, action, decision)
     masked_text, mapping = mask_phi_with_mapping(request.text, entities)
     try:
+        if action != 'BLOCK' and comparison is not None:
+            try:
+                guard = check_cloud_guard(entities, comparison['presidio']['entities'],
+                                          masked_text, mapping, detect_phi)
+            except Exception:
+                raise GenerationError('PHI_GUARD_UNAVAILABLE', 503) from None
+            comparison['cloud_guard'] = guard
+            http_request.state.phi_detection['cloud_guard'] = guard
+            if guard['status'] == 'blocked':
+                action = 'BLOCK'
+                decision = decision.model_copy(update={'action': 'BLOCK',
+                    'matched_rule_ids': decision.matched_rule_ids + ['SYSTEM_BLOCK_RESIDUAL_PHI']})
+                record_decision(http_request, entities, action, decision)
         if action == "BLOCK":
             return GenerationResponse(masked_text=masked_text, policy_action=action, policy=decision,
                                       detection_comparison=comparison)
         # Validate before reserving budget or creating a provider client.
         validate_payload(masked_text, settings)
-        # This read-only check avoids local inference for already rejected work.
-        # A concurrent request can still reserve first; retain the atomic check below.
-        try:
-            eligibility = store.generation_eligibility(
-                http_request.state.audit_tester_id, request.operation_id, settings.daily_requests,
-            )
-        except AuditUnavailable:
-            raise GenerationError("GENERATION_AUDIT_UNAVAILABLE") from None
-        if eligibility == "duplicate":
-            raise GenerationError("GENERATION_ALREADY_ATTEMPTED", 409)
-        if eligibility == "budget":
-            raise GenerationError("GENERATION_DAILY_LIMIT", 429)
-        if eligibility != "eligible":
-            raise GenerationError("GENERATION_AUDIT_UNAVAILABLE")
         advisory = review_privacy(request.text, masked_text, http_request) if comparison is None else None
         if advisory is not None:
             http_request.state.privacy_advisory = advisory.model_dump()
@@ -277,4 +313,5 @@ def generate_request(request: GenerationRequest, http_request: Request):
 
 
 app.include_router(processing)
+app.include_router(chat_router)
 app.mount('/app', frontend, name='frontend')

@@ -90,8 +90,10 @@ class LlmPhiTests(unittest.TestCase):
         from app.models import GenerationRequest
         from app.audit import PostgresAuditStore
         from uuid import uuid4
-        request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(audit_store=PostgresAuditStore())))
+        request = SimpleNamespace(state=SimpleNamespace(audit_tester_id='tester', audit_request_id=uuid4()),
+                                  app=SimpleNamespace(state=SimpleNamespace(audit_store=PostgresAuditStore())))
         with patch('app.main.settings_from_environment'), \
+             patch.object(PostgresAuditStore, 'generation_eligibility', return_value='eligible'), \
              patch('app.main.llm_phi.detect', side_effect=GenerationError('PHI_DETECTION_UNAVAILABLE', 503)), \
              patch('app.main.generate') as cloud:
             with self.assertRaises(GenerationError):

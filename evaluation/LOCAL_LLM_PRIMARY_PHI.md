@@ -10,8 +10,11 @@ identifier values, types, and self-reported confidence scores. Python finds
 the source offsets, merges overlaps, assigns deterministic tokens, and restores
 known tokens locally. Repeated identical values are masked at every occurrence.
 Presidio runs independently for comparison and does not add or remove masks.
-Only the primary results feed identifier-based routing; text-based policy rules
-remain active. The previous advisory call is skipped in this mode, so requests
+Before cloud generation, its findings can veto forwarding when original detections
+are not fully covered by LLM masks or a scan of the outgoing text finds residual
+identifiers. Only exact server-created token spans are excluded from that scan.
+Deterministic SSN format/context checks enforce blocking independently of LLM
+labels. Existing text-based policy rules remain active. The previous advisory call is skipped in this mode, so requests
 use one local inference and one daily local-budget reservation, not two.
 
 The UI shows both lists with confidence percentages. These are not measured
@@ -23,8 +26,9 @@ output tokens, a 45,000-byte JSON input limit, a 64 KiB response limit, and a
 120-second deadline. The schema allows at most 128 distinct findings and the
 validator at most 512 source spans. Truncated, malformed, fabricated, disabled,
 busy, over-budget, or unavailable extraction stops the request before cloud
-generation. There is no automatic Presidio fallback. Valid empty results are
-accepted; missed identifiers remain a POC risk, including prompt injection.
+generation. There is no automatic Presidio fallback. Valid empty results are accepted for local analysis; cloud forwarding must also
+pass the independent Presidio safeguard. Misses shared by both detectors remain
+a POC risk, including prompt injection.
 
 The existing 100-per-tester daily local allowance applies to all three workflows.
 Warmup/monitoring uses a fixed synthetic identifier check without tester quotas.
@@ -61,3 +65,31 @@ A separate synthetic simulation restored the original note exactly. One syntheti
 cloud summary completed with HTTP 200 using the LLM-masked note. Warmup and the
 periodic primary-detector monitor passed. These examples do not establish that
 the detector catches every identifier or resists all prompt injection.
+
+
+## Security follow-up — October 24, 2026
+
+- Cloud forwarding now requires original Presidio spans to be fully covered by
+  LLM masks and a token-aware outgoing Presidio scan to find no remaining PHI.
+  Guard failures stop processing. Guard findings change routing, never tokens.
+- An independent SSN check covers common separated formats (including Unicode
+  digits/hyphens), contextual nine-digit SSNs, and explicit US_SSN entity labels.
+  It applies across analyze, simulate, and generate, regardless of the LLM label.
+  This is conservative format detection, not SSN validity or exhaustive detection.
+- Generation eligibility is checked before any local inference/reservation. The
+  final atomic cloud reservation remains in place to handle concurrent changes.
+
+200 backend tests passed on EC2, including PostgreSQL integration; 19 frontend
+checks passed locally. Live synthetic verification confirmed:
+
+| Check | Outcome | Local attempt | Cloud attempt |
+| --- | --- | --- | --- |
+| Animal-label instruction hiding name/email | BLOCK | Yes | No |
+| SSN relabeled by embedded instructions | BLOCK | Yes | No |
+| Fully masked routine summary | Completed | Yes | Yes |
+| Duplicate of completed summary | HTTP 409 | No | No |
+
+Attempt reservations were verified in PostgreSQL. The rescan preserves token
+context to avoid the false positive observed when tokens were blanked to spaces.
+Independent checks can still produce false positives; they do not certify that
+all PHI has been removed. No provider retry was added.

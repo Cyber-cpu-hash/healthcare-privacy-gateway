@@ -3,7 +3,9 @@
 Local prototype for synthetic or already de-identified clinical notes.
 
 The EC2 POC uses the **local LLM as the primary PHI detector**, with independent
-Presidio comparison results and per-finding confidence percentages. Deterministic
+Presidio comparison results and per-finding confidence percentages. Presidio also
+blocks cloud forwarding when identifiers remain outside the LLM masks. SSN
+blocking is enforced independently of LLM labels. Deterministic
 Python code validates source spans, masks identifiers, and restores tokens locally.
 Confidence is not measured accuracy. See [primary PHI detection](evaluation/LOCAL_LLM_PRIMARY_PHI.md)
 for configuration, failure behavior, and POC limitations.
@@ -367,3 +369,36 @@ before enabling it. A Cloud summary workflow is available in `/app/`.
 ## OpenAI integration
 
 The same `/generate` endpoint also supports OpenAI with server-selected provider configuration. See [OpenAI setup](deploy/ec2/OPENAI.md). Both providers share privacy checks, audit requirements, daily quotas and duplicate prevention.
+
+## Protected multi-turn chat
+
+The separate `/app/chat.html` workspace supports temporary, text-only research
+conversations. Each new turn and the assembled approved history pass through
+local LLM detection, deterministic token masking, policy checks and an independent
+Presidio guard before cloud egress. Python maintains conversation-stable tokens
+and restores replies locally. Cloud replies are checked before display or reuse.
+Chat answers now consist of exact complete source excerpts from accepted user
+turns. Python verifies the source ID and quote; invented facts, edited excerpts
+and missing evidence produce an insufficient-information response. Assistant
+history is not evidence. This verifies provenance, not clinical truth or relevance.
+Blocked turns never enter approved history. Chat does not establish de-identification
+or legal authorization; testing remains synthetic or already de-identified.
+
+`POST /chat/open`, `/chat/state`, `/chat/turn` and `/chat/close` require a tester
+API key. The server owns the history and checks conversation ownership, version
+and operation ID. Clients cannot supply history, mappings or system instructions.
+The existing summary workflow remains available.
+
+Chats expire after 15 minutes without an accepted turn, or one hour total.
+They are held only in the single gateway worker's memory and disappear on restart.
+There is one active chat per tester, one in-flight turn per chat, 20 successful
+turns maximum and at most 32 active chats globally. Each cloud request uses a
+conservative 12,000-byte input/framing budget and 512 output tokens; cumulative
+reserved processing units are capped at 60,000 per conversation. These bounds
+can stop a conversation before 20 turns. Chat shares the existing per-tester
+100/day local and 100/day cloud allowances and request-rate limits.
+
+Only masked history is sent to OpenAI, with `store=false`, no provider conversation
+ID, no tools, no automatic retries and no streaming. Provider retention settings
+still apply; `store=false` is not a zero-retention guarantee. Audit records contain
+metadata, not the transcript or token mapping. See [chat deployment and lifecycle](deploy/ec2/CHAT.md).

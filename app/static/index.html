@@ -16,6 +16,7 @@
     <nav class="tools-nav" aria-label="Research tools">
       <a class="nav-link nav-current" href="/app/" aria-current="page"><span aria-hidden="true">▦</span> Research workspace</a>
       <a class="nav-link" href="/app/audit.html"><span aria-hidden="true">≡</span> Audit activity</a>
+      <a class="nav-link" href="/app/chat.html"><span aria-hidden="true">◇</span> Protected chat</a>
       <a class="nav-link" href="/docs"><span aria-hidden="true">↗</span> API documentation</a>
     </nav>
     <div class="sidebar-bottom"><span class="small-dot"></span> Prototype environment<span class="version">GATEWAY / 0.2</span></div>
@@ -42,7 +43,7 @@
             <div class="workflow-block">
             <fieldset class="mode-fieldset"><legend>Choose a workflow</legend><div class="mode-switch"><label><input type="radio" name="mode" value="analyze" checked><span>Analyze PHI</span></label><label><input type="radio" name="mode" value="simulate"><span>Simulate round trip</span></label><label><input type="radio" name="mode" value="generate"><span>Cloud summary</span></label></div></fieldset>
             <p id="mode-help" class="mode-help">Mask with the local LLM and compare its PHI findings with Presidio.</p>
-            <p class="field-hint">Local LLM: primary PHI detector · Presidio: comparison · Token restoration stays local.</p>
+            <p class="field-hint">Local LLM: primary PHI detector · Presidio: comparison and cloud safeguard · Token restoration stays local.</p>
             </div>
             <div class="note-block">
             <div class="examples-card">
