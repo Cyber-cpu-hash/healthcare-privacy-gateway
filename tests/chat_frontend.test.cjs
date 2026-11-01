@@ -91,14 +91,14 @@ test('reload restores server history and current version',async()=>{
   s.finish({...s.state,status:'blocked'});await turn;
 });
 function allText(node){return [node.textContent,...node.children.map(allText)].join(' ');}
-const reviewFixture={policy:{action:'MASK',matched_rule_ids:['MASK_PERSON']},guard:{status:'passed'},
+const reviewFixture={policy:{action:'MASK',matched_rule_ids:['MASK_PERSON'],authority:'local_llm',profile_version:'1.0.0',security_labels:{meta:{security:[{code:'R',display:'restricted'}]}}},guard:{status:'findings'},
   masked_user_message:'[PERSON_001] visited.',validated_model_response:'[PERSON_001] visited.',
   grounding:{status:'verified_excerpts'},detectors:{local_llm:{status:'complete',count:1,entities:[{entity_type:'PERSON',value:'<img onerror=alert(1)>',score:.9}]},presidio:{status:'complete',count:0,entities:[]}}};
 test('privacy details render safe text, decision, masked input and validated response',async()=>{
   const s=setup();await s.connect();const task=s.send('Synthetic note');
   s.finish({...s.state,status:'complete',version:1,reply:'Restored reply',privacy_review:reviewFixture});await task;
   const answer=s.el('chat-messages').children[1], text=allText(answer);
-  for(const label of ['Privacy decision','MASK','Privacy details','Masked note','Local LLM','Microsoft Presidio','90%','[PERSON_001]','<img onerror=alert(1)>'])assert.ok(text.includes(label),label);
+  for(const label of ['Privacy decision','MASK','Privacy details','Masked note','Local LLM','Microsoft Presidio','90%','[PERSON_001]','<img onerror=alert(1)>','Security classification','restricted (R)','Informational only','do not change masks or block cloud calls'])assert.ok(text.includes(label),label);
   assert.equal(answer.children.at(-1).open,undefined);
   s.el('chat-end').events.click();assert.equal(s.el('chat-messages').children.length,0);
 });

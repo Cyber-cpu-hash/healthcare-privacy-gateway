@@ -1,0 +1,37 @@
+{
+  "resourceType": "ValueSet",
+  "id": "gateway-sensitivity",
+  "url": "https://clinical-privacy-gateway.com/fhir/ValueSet/gateway-sensitivity",
+  "version": "1.0.0",
+  "name": "GatewaySensitivityValues",
+  "status": "draft",
+  "experimental": true,
+  "publisher": "Clinical Privacy Gateway project",
+  "compose": {
+    "include": [
+      {
+        "system": "https://clinical-privacy-gateway.com/fhir/CodeSystem/gateway-sensitivity",
+        "concept": [
+          {
+            "code": "MENTAL_HEALTH"
+          },
+          {
+            "code": "SUBSTANCE_USE"
+          },
+          {
+            "code": "REPRODUCTIVE_HEALTH"
+          },
+          {
+            "code": "HIV"
+          },
+          {
+            "code": "PSYCHOTHERAPY"
+          },
+          {
+            "code": "GENOMIC_BIOMETRIC"
+          }
+        ]
+      }
+    ]
+  }
+}

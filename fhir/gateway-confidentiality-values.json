@@ -1,0 +1,28 @@
+{
+  "resourceType": "ValueSet",
+  "id": "gateway-confidentiality",
+  "url": "https://clinical-privacy-gateway.com/fhir/ValueSet/gateway-confidentiality",
+  "version": "1.0.0",
+  "name": "GatewayConfidentialityValues",
+  "status": "draft",
+  "experimental": true,
+  "publisher": "Clinical Privacy Gateway project",
+  "compose": {
+    "include": [
+      {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-Confidentiality",
+        "concept": [
+          {
+            "code": "N"
+          },
+          {
+            "code": "R"
+          },
+          {
+            "code": "V"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -9,6 +9,7 @@ import regex
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.text_security import classification_text
+from app.security_labels import Assessment, labels, CONFIDENTIALITY, VERSION as PROFILE_VERSION
 
 
 class PolicyUnavailable(Exception):
@@ -61,6 +62,10 @@ class PolicyDecision(BaseModel):
     matched_rule_ids: list[str]
     context: str
     sensitivity: list[str] = Field(default_factory=list)
+    authority: Literal['local_llm', 'legacy_rules', 'system'] = 'legacy_rules'
+    security_labels: dict | None = None
+    profile_version: str | None = None
+    model_action: Literal['BLOCK', 'MASK', 'ALLOW'] | None = None
 
 
 def load_policy():
@@ -110,12 +115,43 @@ def contains_ssn(text):
                 or regex.search(labeled, normalized, timeout=0.02))
 
 
-def decide(text, entities, workflow, destination):
+def decide(text, entities, workflow, destination, assessment=None):
     policy, digest = load_policy()
     context = f'{workflow}:{destination}'
     if context not in policy.approved_contexts:
         return PolicyDecision(version=policy.version, sha256=digest, action='BLOCK',
-                              matched_rule_ids=['SYSTEM_CONTEXT_DENIED'], context='unapproved')
+                              matched_rule_ids=['SYSTEM_CONTEXT_DENIED'], context='unapproved', authority='system')
+    if os.environ.get('PHI_DETECTOR') == 'local_llm':
+        if assessment is None:
+            raise PolicyUnavailable()
+        try:
+            assessed = Assessment.model_validate(assessment)
+        except Exception:
+            raise PolicyUnavailable() from None
+        kinds = {kind for entity in entities for kind in entity.get('source_entity_types', [entity['entity_type']])}
+        action = assessed.action
+        model_action = assessed.action
+        ids = ['LOCAL_LLM_' + action]
+        # These are server safety invariants, not Presidio findings or topic regexes.
+        if contains_ssn(text) or 'US_SSN' in kinds:
+            action = 'BLOCK'
+            ids.append('SYSTEM_BLOCK_SSN')
+            assessed = assessed.model_copy(update={'confidentiality': 'V', 'action': 'BLOCK'})
+        if entities:
+            ids.append('SYSTEM_MASK_IDENTIFIERS')
+            if action == 'ALLOW':
+                action = 'MASK'
+            if assessed.confidentiality == 'N':
+                assessed = assessed.model_copy(update={'confidentiality': 'R'})
+        if action == 'MASK' and not entities:
+            # No invented or silent no-op masking when the model supplied no spans.
+            action = 'BLOCK'
+            ids.append('SYSTEM_MASK_WITHOUT_IDENTIFIERS')
+        return PolicyDecision(version=policy.version, sha256=digest, action=action,
+                              matched_rule_ids=ids, context=context,
+                              sensitivity=assessed.sensitivity, authority='local_llm',
+                              profile_version=PROFILE_VERSION, model_action=model_action,
+                              security_labels=labels(assessed, policy.version))
     matches = matching_rules(policy, text, entities)
     ids = [rule.id for rule in matches]
     kinds = {kind for entity in entities for kind in entity.get('source_entity_types', [entity['entity_type']])}
@@ -134,3 +170,27 @@ def decide(text, entities, workflow, destination):
 def evaluate_policy(confidentiality: str, sensitivity: list):
     """Legacy conservative helper; live routing uses decide() and trusted context."""
     return 'BLOCK' if confidentiality == 'V' or sensitivity else 'MASK' if confidentiality == 'R' else 'ALLOW'
+
+
+def retain_chat_labels(decision, reviews):
+    """Never downgrade accepted history simply because a later model pass misses it."""
+    if not decision.security_labels:
+        return decision
+    rank = {'N': 0, 'R': 1, 'V': 2}
+    confidentiality = decision.security_labels['meta']['security'][0]['code']
+    sensitivity = list(decision.sensitivity)
+    original = (confidentiality, list(sensitivity))
+    for review in reviews:
+        policy = review['policy']  # Server-owned accepted history only.
+        for coding in (policy.get('security_labels') or {}).get('meta', {}).get('security', []):
+            if coding['system'] == CONFIDENTIALITY and rank[coding['code']] > rank[confidentiality]:
+                confidentiality = coding['code']
+        sensitivity = list(dict.fromkeys(sensitivity + policy.get('sensitivity', [])))
+    if original == (confidentiality, sensitivity):
+        return decision
+    action = 'BLOCK' if confidentiality == 'V' or sensitivity else decision.action
+    assessment = Assessment(confidentiality=confidentiality, sensitivity=sensitivity,
+                            action=action, uncertain=False)
+    return decision.model_copy(update={'action': action, 'sensitivity': sensitivity,
+        'security_labels': labels(assessment, decision.version),
+        'matched_rule_ids': decision.matched_rule_ids + ['SYSTEM_RETAIN_HISTORY_LABELS']})

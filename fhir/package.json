@@ -1,0 +1,14 @@
+{
+  "name": "clinical-privacy-gateway.security",
+  "version": "1.0.0",
+  "type": "fhir.ig",
+  "canonical": "https://clinical-privacy-gateway.com/fhir",
+  "fhirVersions": [
+    "4.0.1"
+  ],
+  "dependencies": {
+    "hl7.fhir.r4.core": "4.0.1",
+    "hl7.fhir.uv.security-label-ds4p": "1.0.0"
+  },
+  "description": "Draft project-specific security-labeling artifacts. Synthetic examples checked with HL7 FHIR Validator 7.0.1."
+}

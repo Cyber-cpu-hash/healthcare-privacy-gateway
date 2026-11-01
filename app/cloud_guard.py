@@ -1,5 +1,15 @@
-"""Independent cloud-egress veto. Never creates or changes LLM masks."""
+"""Independent comparison only. Live callers use reference_check, never a veto."""
 import re
+
+
+def reference_check(primary, independent, masked, mapping, detector):
+    try:
+        result = check(primary, independent, masked, mapping, detector)
+        result['status'] = 'findings' if result['status'] == 'blocked' else 'clear'
+        return {**result, 'mode': 'reference_only'}
+    except Exception:
+        # An optional comparison outage must not acquire routing authority.
+        return {'status': 'unavailable', 'mode': 'reference_only'}
 
 
 def uncovered_entities(primary, independent):

@@ -1,0 +1,38 @@
+{
+  "resourceType": "CodeSystem",
+  "id": "gateway-sensitivity",
+  "url": "https://clinical-privacy-gateway.com/fhir/CodeSystem/gateway-sensitivity",
+  "version": "1.0.0",
+  "name": "GatewaySensitivity",
+  "status": "draft",
+  "experimental": true,
+  "publisher": "Clinical Privacy Gateway project",
+  "caseSensitive": true,
+  "content": "complete",
+  "concept": [
+    {
+      "code": "MENTAL_HEALTH",
+      "display": "mental health"
+    },
+    {
+      "code": "SUBSTANCE_USE",
+      "display": "substance use"
+    },
+    {
+      "code": "REPRODUCTIVE_HEALTH",
+      "display": "reproductive health"
+    },
+    {
+      "code": "HIV",
+      "display": "hiv"
+    },
+    {
+      "code": "PSYCHOTHERAPY",
+      "display": "psychotherapy"
+    },
+    {
+      "code": "GENOMIC_BIOMETRIC",
+      "display": "genomic biometric"
+    }
+  ]
+}

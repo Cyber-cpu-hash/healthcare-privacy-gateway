@@ -1,0 +1,18 @@
+{
+  "resourceType": "CodeSystem",
+  "id": "gateway-policy",
+  "url": "https://clinical-privacy-gateway.com/fhir/CodeSystem/gateway-policy",
+  "version": "1.0.0",
+  "name": "GatewayPolicy",
+  "status": "draft",
+  "experimental": true,
+  "publisher": "Clinical Privacy Gateway project",
+  "caseSensitive": true,
+  "content": "complete",
+  "concept": [
+    {
+      "code": "research-demo",
+      "display": "research-demo"
+    }
+  ]
+}

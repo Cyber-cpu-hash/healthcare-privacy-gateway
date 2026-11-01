@@ -10,12 +10,12 @@ identifier values, types, and self-reported confidence scores. Python finds
 the source offsets, merges overlaps, assigns deterministic tokens, and restores
 known tokens locally. Repeated identical values are masked at every occurrence.
 Presidio runs independently for comparison and does not add or remove masks.
-Before cloud generation, its findings can veto forwarding when original detections
-are not fully covered by LLM masks or a scan of the outgoing text finds residual
-identifiers. Only exact server-created token spans are excluded from that scan.
-Deterministic SSN format/context checks enforce blocking independently of LLM
-labels. Existing text-based policy rules remain active. The previous advisory call is skipped in this mode, so requests
-use one local inference and one daily local-budget reservation, not two.
+As of October 31, 2026, Presidio findings and scan failures are reference-only and
+cannot veto forwarding. The local model also returns a structured policy assessment
+and confidentiality/sensitivity labels. See [the HCS/DS4P implementation](HCS_DS4P_IMPLEMENTATION.md).
+Deterministic SSN checks and server safety invariants remain active. Topic regex
+rules are bypassed in local_llm mode. One inference and one daily reservation cover
+extraction and classification together.
 
 The UI shows both lists with confidence percentages. These are not measured
 accuracy, recall, or comparable calibrated probabilities. No overall accuracy
@@ -26,9 +26,9 @@ output tokens, a 45,000-byte JSON input limit, a 64 KiB response limit, and a
 120-second deadline. The schema allows at most 128 distinct findings and the
 validator at most 512 source spans. Truncated, malformed, fabricated, disabled,
 busy, over-budget, or unavailable extraction stops the request before cloud
-generation. There is no automatic Presidio fallback. Valid empty results are accepted for local analysis; cloud forwarding must also
-pass the independent Presidio safeguard. Misses shared by both detectors remain
-a POC risk, including prompt injection.
+generation. There is no automatic Presidio fallback. Valid empty results with a valid ALLOW assessment can be forwarded. A missed
+identifier can reach the cloud even if Presidio detects it; this is an intentional
+POC tradeoff requiring new synthetic evaluation, including prompt injection.
 
 The existing 100-per-tester daily local allowance applies to all three workflows.
 Warmup/monitoring uses a fixed synthetic identifier check without tester quotas.
@@ -44,7 +44,9 @@ overlap coverage, invented-value rejection, invalid confidence/schema rejection,
 bounded span expansion, daily quotas, primary/comparison independence, and
 blocking cloud calls when primary detection fails.
 
-## Deployment checks — October 24, 2026
+## Historical deployment checks — October 24, 2026
+
+These checks predate the October 31 prompt/routing change; they do not validate it.
 
 188 backend tests passed on EC2, including the isolated PostgreSQL integration
 checks and 11 new extraction tests. 19 frontend tests passed, including safe
@@ -67,7 +69,9 @@ periodic primary-detector monitor passed. These examples do not establish that
 the detector catches every identifier or resists all prompt injection.
 
 
-## Security follow-up � October 24, 2026
+## Historical security follow-up - October 24, 2026
+
+The independent veto described below was superseded on October 31 by reference-only comparison.
 
 - Cloud forwarding now requires original Presidio spans to be fully covered by
   LLM masks and a token-aware outgoing Presidio scan to find no remaining PHI.

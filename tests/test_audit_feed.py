@@ -30,7 +30,8 @@ class AuditFeedTests(unittest.TestCase):
 
     def test_public_access_and_fixed_projection_across_testers(self):
         rows=[{'request_id':'synthetic-id','endpoint':'/analyze','tester_id':'private',
-               'model_metadata':{'secret':'hidden'},'text':'hidden'}] * 105
+               'model_metadata':{'secret':'hidden', 'policy': {'sensitivity': ['HIV'],
+                   'security_labels': {'meta': {'security': [{'code':'HIV'}]}}}},'text':'hidden'}] * 105
         with patch.object(PostgresAuditStore, 'public_latest_events', return_value=rows) as read:
             for headers in [{}, {'X-API-Key':'wrong'}, {'X-API-Key':self.keys['beta']}]:
                 response=self.client.get('/audit/events',headers=headers)
@@ -38,6 +39,8 @@ class AuditFeedTests(unittest.TestCase):
                 self.assertEqual(len(response.json()['events']),100)
                 self.assertNotIn('hidden',response.text)
                 self.assertNotIn('tester_id',response.text)
+                self.assertNotIn('HIV',response.text)
+                self.assertNotIn('security_labels',response.text)
                 self.assertEqual(response.headers['cache-control'],'no-store')
                 read.assert_called_with()
 

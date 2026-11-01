@@ -68,42 +68,61 @@ class CloudGuardTests(unittest.TestCase):
         request = SimpleNamespace(state=SimpleNamespace(audit_tester_id='tester', audit_request_id=uuid4()),
             app=SimpleNamespace(state=SimpleNamespace(audit_store=store)))
         stack.enter_context(patch('app.main.settings_from_environment', return_value=OpenAISettings()))
-        llm = stack.enter_context(patch('app.main.llm_phi.detect', return_value=(primary, {'model_id':'gemma3:12b'})))
+        llm = stack.enter_context(patch('app.main.llm_phi.detect', return_value=(primary, {'model_id':'gemma3:12b', 'assessment': {'confidentiality':'N','sensitivity':[],'action':'ALLOW','uncertain':False}})))
         detector = stack.enter_context(patch('app.main.detect_phi', side_effect=[independent, residual or []]))
         cloud = stack.enter_context(patch('app.main.generate', return_value={
-            'text':'[PERSON_001] attended.', 'metadata':{'model_id':'test','input_tokens':10,'output_tokens':5}}))
+            'text':'[PERSON_001] attended.' if primary else 'Routine.', 'metadata':{'model_id':'test','input_tokens':10,'output_tokens':5}}))
         return store, request, llm, detector, cloud
 
-    def test_guard_blocks_without_reserving_or_calling_cloud(self):
+    def test_reference_findings_do_not_block_or_add_masks(self):
         with ExitStack() as stack:
             store, request, _, _, cloud = self.setup_call(stack, [], [entity(0, 8)])
             result = generate_request(GenerationRequest(text='Jane Doe', operation_id=uuid4()), request)
-            self.assertEqual(result.policy_action, 'BLOCK')
-            self.assertEqual(result.masked_text, 'Jane Doe')  # No extra masks silently added.
-            self.assertIn('SYSTEM_BLOCK_RESIDUAL_PHI', result.policy.matched_rule_ids)
-            self.assertEqual(request.state.audit_action, 'BLOCK')
+            self.assertEqual(result.policy_action, 'ALLOW')
+            self.assertEqual(result.masked_text, 'Jane Doe')
+            self.assertEqual(result.detection_comparison['cloud_guard']['status'], 'findings')
             self.assertNotIn('Jane Doe', str(request.state.phi_detection))
-            store.reserve_generation.assert_not_called()
-            cloud.assert_not_called()
+            store.reserve_generation.assert_called_once()
+            cloud.assert_called_once()
 
-    def test_guard_failure_never_sends_cloud(self):
+    def test_reference_failure_does_not_block_cloud(self):
         with ExitStack() as stack:
             store, request, _, detector, cloud = self.setup_call(stack, [], [])
             detector.side_effect = [[], RuntimeError('synthetic sensitive text')]
-            with self.assertRaises(GenerationError) as caught:
-                generate_request(GenerationRequest(text='Routine', operation_id=uuid4()), request)
-            self.assertEqual(caught.exception.code, 'PHI_GUARD_UNAVAILABLE')
-            store.reserve_generation.assert_not_called()
-            cloud.assert_not_called()
+            result = generate_request(GenerationRequest(text='Routine', operation_id=uuid4()), request)
+            self.assertEqual(result.detection_comparison['cloud_guard']['status'], 'unavailable')
+            self.assertNotIn('synthetic sensitive text', str(result))
+            store.reserve_generation.assert_called_once()
+            cloud.assert_called_once()
 
     def test_covered_identifiers_still_generate_and_restore(self):
         with ExitStack() as stack:
             store, request, _, _, cloud = self.setup_call(stack, [entity(0, 8)], [entity(0, 8)])
             result = generate_request(GenerationRequest(text='Jane Doe', operation_id=uuid4()), request)
             self.assertEqual(result.restored_text, 'Jane Doe attended.')
-            self.assertEqual(result.detection_comparison['cloud_guard']['status'], 'passed')
+            self.assertEqual(result.detection_comparison['cloud_guard']['status'], 'clear')
             self.assertEqual(cloud.call_args.args[0], '[PERSON_001]')
             store.reserve_generation.assert_called_once()
+
+    def test_missing_assessment_cannot_reach_cloud(self):
+        from app.policy_engine import PolicyUnavailable
+        with ExitStack() as stack:
+            store, request, llm, _, cloud = self.setup_call(stack, [], [])
+            llm.return_value = ([], {'model_id': 'test'})
+            with self.assertRaises(PolicyUnavailable):
+                generate_request(GenerationRequest(text='Routine', operation_id=uuid4()), request)
+            cloud.assert_not_called()
+            store.reserve_generation.assert_not_called()
+
+    def test_initial_presidio_outage_remains_reference_only(self):
+        with ExitStack() as stack:
+            store, request, _, detector, cloud = self.setup_call(stack, [], [])
+            detector.side_effect = RuntimeError('PRIVATE')
+            result = generate_request(GenerationRequest(text='Routine', operation_id=uuid4()), request)
+            self.assertEqual(result.detection_comparison['presidio']['status'], 'unavailable')
+            self.assertEqual(result.detection_comparison['cloud_guard']['status'], 'unavailable')
+            self.assertNotIn('PRIVATE', str(result))
+            cloud.assert_called_once()
 
     def test_duplicate_budget_and_storage_failure_skip_all_detection(self):
         for outcome, code in [('duplicate', 'GENERATION_ALREADY_ATTEMPTED'),

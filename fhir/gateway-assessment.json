@@ -1,0 +1,18 @@
+{
+  "resourceType": "CodeSystem",
+  "id": "gateway-assessment",
+  "url": "https://clinical-privacy-gateway.com/fhir/CodeSystem/gateway-assessment",
+  "version": "1.0.0",
+  "name": "GatewayAssessment",
+  "status": "draft",
+  "experimental": true,
+  "publisher": "Clinical Privacy Gateway project",
+  "caseSensitive": true,
+  "content": "complete",
+  "concept": [
+    {
+      "code": "whole-note-security-assessment",
+      "display": "whole-note-security-assessment"
+    }
+  ]
+}

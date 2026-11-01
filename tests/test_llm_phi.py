@@ -9,7 +9,7 @@ from app.masking import mask_phi_with_mapping, restore_phi
 
 
 def extraction(value='Jane Doe', score=.95, kind='PERSON'):
-    return {'complete': True, 'entities': [{'entity_type': kind, 'value': value, 'score': score}]}
+    return {'complete': True, 'assessment': {'confidentiality':'R','sensitivity':[],'action':'MASK','uncertain':False}, 'entities': [{'entity_type': kind, 'value': value, 'score': score}]}
 
 
 class LlmPhiTests(unittest.TestCase):
@@ -43,7 +43,7 @@ class LlmPhiTests(unittest.TestCase):
             llm_phi.validated_spans('Jane Doe ' * 513, llm_phi.Extraction.model_validate(extraction()))
 
     def test_empty_list_is_valid(self):
-        self.assertEqual(llm_phi.validated_spans('Routine care.', llm_phi.Extraction(complete=True, entities=[])), [])
+        self.assertEqual(llm_phi.validated_spans('Routine care.', llm_phi.Extraction(complete=True, entities=[], assessment={'confidentiality':'N','sensitivity':[],'action':'ALLOW','uncertain':False})), [])
 
     @patch.dict(os.environ, {'LOCAL_PRIVACY_ADVISORY_ENABLED': 'true'})
     def test_daily_limit_prevents_inference(self):
@@ -66,7 +66,7 @@ class LlmPhiTests(unittest.TestCase):
         from app.models import AnalysisRequest
         from app.privacy_advisor import PrivacyAdvisory
         spans = llm_phi.validated_spans('Jane Doe', llm_phi.Extraction.model_validate(extraction()))
-        with patch('app.main.llm_phi.detect', return_value=(spans, {'model_id': 'gemma3:12b', 'duration_ms': 12})), \
+        with patch('app.main.llm_phi.detect', return_value=(spans, {'model_id': 'gemma3:12b', 'duration_ms': 12, 'assessment': extraction()['assessment']})), \
              patch('app.main.detect_phi', return_value=[]), patch('app.main.review_privacy') as advisory:
             result = analyze_request(AnalysisRequest(text='Jane Doe'))
         self.assertEqual(result.masked_text, '[PERSON_001]')
@@ -78,7 +78,7 @@ class LlmPhiTests(unittest.TestCase):
         from app.main import simulate_request
         from app.models import SimulationRequest
         spans = llm_phi.validated_spans('Jane Doe', llm_phi.Extraction.model_validate(extraction()))
-        with patch('app.main.llm_phi.detect', return_value=([], {'model_id': 'gemma3:12b'})), \
+        with patch('app.main.llm_phi.detect', return_value=([], {'model_id': 'gemma3:12b', 'assessment': {'confidentiality':'N','sensitivity':[],'action':'ALLOW','uncertain':False}})), \
              patch('app.main.detect_phi', return_value=spans):
             result = simulate_request(SimulationRequest(text='Jane Doe'))
         self.assertEqual(result.masked_text, 'Jane Doe')

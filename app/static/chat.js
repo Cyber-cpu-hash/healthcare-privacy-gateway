@@ -40,13 +40,18 @@
     section(parent, 'Privacy decision', `${action || 'Unavailable'} · ${blocked ? 'Not sent to cloud. Not added to approved history.' : 'Passed the configured forwarding checks.'}${reason.length ? '\nRules: ' + reason.join(', ') : ''}`);
     const details = document.createElement('details'); details.className = 'chat-privacy-details';
     const summary = document.createElement('summary'); summary.textContent = 'Privacy details'; details.append(summary);
+    if (review.policy?.security_labels) {
+      const label = review.policy.security_labels.meta.security[0];
+      section(details, 'Security classification', `${label.display} (${label.code}) · ${review.policy.authority}\nProject-specific HL7 DS4P profile ${review.policy.profile_version}. Labels remain after masking; they do not authorize disclosure.`);
+    }
     section(details, 'Review scope', 'Detection results below cover this new message. Privacy checks cover the conversation. The cloud also receives approved conversation context.');
     section(details, 'Masked note', review.masked_user_message ?? 'Not prepared. Policy blocked this request before detection and masking.');
-    for (const [name, title] of [['local_llm','Local LLM — primary detection'],['presidio','Microsoft Presidio — independent check']]) {
+    for (const [name, title] of [['local_llm','Local LLM — primary detection and policy'],['presidio','Microsoft Presidio — reference only']]) {
       const detector = review.detectors?.[name];
       const block = section(details, title, detector?.status === 'complete'
         ? `${detector.count} finding${detector.count === 1 ? '' : 's'} in this message. Confidence scores are detector estimates, not measured accuracy.${name === 'local_llm' ? ' Gateway code applies the masks, including existing conversation tokens.' : ''}`
-        : 'Not run. The request was blocked before detection.');
+        : detector?.status === 'unavailable' ? 'Reference comparison unavailable. Routing is unchanged.' : 'Not run. The request was blocked before detection.');
+      if (name === 'presidio') section(block, 'Reference only', 'These findings do not change masks or block cloud calls.');
       if (detector?.entities?.length) {
         const table = document.createElement('table');
         const caption = document.createElement('caption'); caption.textContent = 'Detected identifiers and confidence'; table.append(caption);
@@ -63,7 +68,7 @@
         if (detector.count > detector.entities.length) section(block,'Display limit',`Showing ${detector.entities.length} of ${detector.count} finding${detector.count === 1 ? '' : 's'}.`);
       }
     }
-    section(details,'Cloud forwarding check', review.guard?.status === 'passed' ? 'Passed for the assembled conversation.' : review.guard?.status === 'blocked' ? 'Blocked. Possible identifiers remain outside the masks.' : 'Not run. Policy blocked forwarding.');
+    section(details,'Presidio reference scan', review.guard?.status === 'clear' ? 'No additional identifiers reported in the assembled conversation. Informational only.' : review.guard?.status === 'findings' ? 'Possible identifiers remain outside the masks. Informational only.' : review.guard?.status === 'unavailable' ? 'Reference scan unavailable. Routing is unchanged.' : 'Not run.');
     section(details,'Model response before restoration', blocked ? 'No cloud response. This request was not sent.' : review.grounding?.status === 'verified_excerpts'
       ? review.validated_model_response : 'No verified model excerpt to display. The gateway returned an insufficient-information response.');
     parent.append(details);
@@ -100,7 +105,8 @@
     CHAT_TURN_LIMIT:'This chat has reached its 20-turn limit. End it to start another.',
     CHAT_BUDGET_LIMIT:'This chat has reached its processing budget. End it to start another.',
     CHAT_RESPONSE_BLOCKED:'The generated answer did not pass privacy checks. It was not added to history; an attempt was consumed.',
-    PHI_DETECTION_UNAVAILABLE:'Local PHI detection is unavailable. No cloud request was sent.',
+    PHI_DETECTION_UNAVAILABLE:'Local detection and policy assessment are unavailable. No cloud request was sent.',
+    POLICY_UNAVAILABLE:'A valid privacy policy decision is unavailable. No cloud request was sent.',
     PHI_GUARD_UNAVAILABLE:'The independent privacy check is unavailable. No cloud request was sent.',
     PHI_DETECTION_BUSY:'The local detector is busy. No cloud request was sent.',
     PHI_INPUT_TOO_LARGE:'The assembled conversation exceeds the local review limit. Start a shorter chat.',

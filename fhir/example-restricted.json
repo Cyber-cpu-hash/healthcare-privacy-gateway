@@ -1,0 +1,53 @@
+{
+  "resourceType": "Basic",
+  "meta": {
+    "profile": [
+      "https://clinical-privacy-gateway.com/fhir/StructureDefinition/gateway-security-assessment|1.0.0"
+    ],
+    "security": [
+      {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-Confidentiality",
+        "code": "R",
+        "display": "restricted",
+        "extension": [
+          {
+            "url": "http://hl7.org/fhir/uv/security-label-ds4p/StructureDefinition/extension-sec-label-basis",
+            "valueCoding": {
+              "system": "https://clinical-privacy-gateway.com/fhir/CodeSystem/gateway-policy",
+              "code": "research-demo",
+              "version": "1.0.0"
+            }
+          },
+          {
+            "url": "http://hl7.org/fhir/uv/security-label-ds4p/StructureDefinition/extension-sec-label-classifier",
+            "valueReference": {
+              "identifier": {
+                "system": "https://clinical-privacy-gateway.com/fhir/classifier",
+                "value": "gateway-local-llm"
+              }
+            }
+          },
+          {
+            "url": "http://hl7.org/fhir/uv/security-label-ds4p/StructureDefinition/extension-sec-label-related-artifact",
+            "valueRelatedArtifact": {
+              "type": "documentation",
+              "url": "https://clinical-privacy-gateway.com/fhir/policy/demo-2026-10-31.hcs-llm-v1"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "text": {
+    "status": "generated",
+    "div": "<div xmlns=\"http://www.w3.org/1999/xhtml\"><p>Whole-note security assessment. Confidentiality: R. Sensitivity: none detected. Labels remain after masking and do not authorize disclosure.</p></div>"
+  },
+  "code": {
+    "coding": [
+      {
+        "system": "https://clinical-privacy-gateway.com/fhir/CodeSystem/gateway-assessment",
+        "code": "whole-note-security-assessment"
+      }
+    ]
+  }
+}

@@ -1,5 +1,10 @@
 # Protected chat deployment
 
+October 31 update: local LLM assessment now drives policy and whole-context
+security labels. Presidio scans are reference-only, including output scans.
+See [HCS/DS4P implementation](../../evaluation/HCS_DS4P_IMPLEMENTATION.md).
+SSN, grounding, authentication, quotas and audit enforcement remain active.
+
 ## Grounded excerpt responses
 
 Chat uses OpenAI structured output to select exact complete sentences/lines from
@@ -81,7 +86,7 @@ duplicate prevention, chat closure and metadata-only audits.
 
 Protected chat shows the decision and restored reply for each completed turn,
 with an expandable section for the masked new message, local LLM findings,
-Presidio findings, full-context forwarding check, and validated model excerpts
+Presidio reference findings, full-context security labels, and validated model excerpts
 before restoration. Detection tables cover only the new message, show up to
 128 findings per detector, and explicitly identify scores as estimates.
 Existing conversation-token masking can apply even without a new LLM finding.

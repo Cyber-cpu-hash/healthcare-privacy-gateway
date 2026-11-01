@@ -1,0 +1,222 @@
+{
+  "resourceType": "StructureDefinition",
+  "id": "gateway-security-assessment",
+  "url": "https://clinical-privacy-gateway.com/fhir/StructureDefinition/gateway-security-assessment",
+  "version": "1.0.0",
+  "name": "GatewaySecurityAssessment",
+  "status": "draft",
+  "experimental": true,
+  "publisher": "Clinical Privacy Gateway project",
+  "description": "Draft whole-note security assessment for synthetic clinical research. Metadata only; not authorization or proof of de-identification.",
+  "fhirVersion": "4.0.1",
+  "kind": "resource",
+  "abstract": false,
+  "type": "Basic",
+  "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Basic",
+  "derivation": "constraint",
+  "differential": {
+    "element": [
+      {
+        "id": "Basic",
+        "path": "Basic"
+      },
+      {
+        "id": "Basic.meta",
+        "path": "Basic.meta",
+        "min": 1
+      },
+      {
+        "id": "Basic.meta.security",
+        "path": "Basic.meta.security",
+        "min": 1,
+        "slicing": {
+          "discriminator": [
+            {
+              "type": "value",
+              "path": "system"
+            }
+          ],
+          "rules": "closed"
+        }
+      },
+      {
+        "id": "Basic.meta.security:confidentiality",
+        "path": "Basic.meta.security",
+        "sliceName": "confidentiality",
+        "min": 1,
+        "max": "1",
+        "binding": {
+          "strength": "required",
+          "valueSet": "https://clinical-privacy-gateway.com/fhir/ValueSet/gateway-confidentiality|1.0.0"
+        }
+      },
+      {
+        "id": "Basic.meta.security:confidentiality.extension",
+        "path": "Basic.meta.security.extension",
+        "min": 3,
+        "slicing": {
+          "discriminator": [
+            {
+              "type": "value",
+              "path": "url"
+            }
+          ],
+          "rules": "open"
+        }
+      },
+      {
+        "id": "Basic.meta.security:confidentiality.extension:basis",
+        "path": "Basic.meta.security.extension",
+        "sliceName": "basis",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "http://hl7.org/fhir/uv/security-label-ds4p/StructureDefinition/extension-sec-label-basis"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Basic.meta.security:confidentiality.extension:classifier",
+        "path": "Basic.meta.security.extension",
+        "sliceName": "classifier",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "http://hl7.org/fhir/uv/security-label-ds4p/StructureDefinition/extension-sec-label-classifier"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Basic.meta.security:confidentiality.extension:policyArtifact",
+        "path": "Basic.meta.security.extension",
+        "sliceName": "policyArtifact",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "http://hl7.org/fhir/uv/security-label-ds4p/StructureDefinition/extension-sec-label-related-artifact"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Basic.meta.security:confidentiality.system",
+        "path": "Basic.meta.security.system",
+        "min": 1,
+        "fixedUri": "http://terminology.hl7.org/CodeSystem/v3-Confidentiality"
+      },
+      {
+        "id": "Basic.meta.security:confidentiality.code",
+        "path": "Basic.meta.security.code",
+        "min": 1
+      },
+      {
+        "id": "Basic.meta.security:sensitivity",
+        "path": "Basic.meta.security",
+        "sliceName": "sensitivity",
+        "min": 0,
+        "max": "6",
+        "binding": {
+          "strength": "required",
+          "valueSet": "https://clinical-privacy-gateway.com/fhir/ValueSet/gateway-sensitivity|1.0.0"
+        }
+      },
+      {
+        "id": "Basic.meta.security:sensitivity.extension",
+        "path": "Basic.meta.security.extension",
+        "min": 3,
+        "slicing": {
+          "discriminator": [
+            {
+              "type": "value",
+              "path": "url"
+            }
+          ],
+          "rules": "open"
+        }
+      },
+      {
+        "id": "Basic.meta.security:sensitivity.extension:basis",
+        "path": "Basic.meta.security.extension",
+        "sliceName": "basis",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "http://hl7.org/fhir/uv/security-label-ds4p/StructureDefinition/extension-sec-label-basis"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Basic.meta.security:sensitivity.extension:classifier",
+        "path": "Basic.meta.security.extension",
+        "sliceName": "classifier",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "http://hl7.org/fhir/uv/security-label-ds4p/StructureDefinition/extension-sec-label-classifier"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Basic.meta.security:sensitivity.extension:policyArtifact",
+        "path": "Basic.meta.security.extension",
+        "sliceName": "policyArtifact",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "http://hl7.org/fhir/uv/security-label-ds4p/StructureDefinition/extension-sec-label-related-artifact"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Basic.meta.security:sensitivity.system",
+        "path": "Basic.meta.security.system",
+        "min": 1,
+        "fixedUri": "https://clinical-privacy-gateway.com/fhir/CodeSystem/gateway-sensitivity"
+      },
+      {
+        "id": "Basic.meta.security:sensitivity.code",
+        "path": "Basic.meta.security.code",
+        "min": 1
+      },
+      {
+        "id": "Basic.code",
+        "path": "Basic.code",
+        "patternCodeableConcept": {
+          "coding": [
+            {
+              "system": "https://clinical-privacy-gateway.com/fhir/CodeSystem/gateway-assessment",
+              "code": "whole-note-security-assessment"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "text": {
+    "status": "generated",
+    "div": "<div xmlns=\"http://www.w3.org/1999/xhtml\"><p>Draft Gateway Security Assessment profile 1.0.0 for FHIR R4 Basic. Requires one N, R or V confidentiality coding; permits up to six local sensitivity codes. Every label identifies the demo policy, classifier and policy artifact. Does not authorize disclosure.</p></div>"
+  }
+}

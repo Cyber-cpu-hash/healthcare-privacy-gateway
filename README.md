@@ -2,13 +2,15 @@
 
 Local prototype for synthetic or already de-identified clinical notes.
 
-The EC2 POC uses the **local LLM as the primary PHI detector**, with independent
-Presidio comparison results and per-finding confidence percentages. Presidio also
-blocks cloud forwarding when identifiers remain outside the LLM masks. SSN
+The POC's `PHI_DETECTOR=local_llm` mode uses the **local LLM for PHI detection and
+whole-note policy assessment**, with Presidio as reference-only comparison.
+Presidio findings and comparison outages do not block cloud calls. SSN
 blocking is enforced independently of LLM labels. Deterministic
 Python code validates source spans, masks identifiers, and restores tokens locally.
 Confidence is not measured accuracy. See [primary PHI detection](evaluation/LOCAL_LLM_PRIMARY_PHI.md)
 for configuration, failure behavior, and POC limitations.
+See [HCS/DS4P implementation](evaluation/HCS_DS4P_IMPLEMENTATION.md) for the draft
+FHIR profile, supported labels, policy constraints, and validation status.
 
 Open `/app/` on your gateway to use the research workspace. The UI supports PHI
 analysis, local round-trip simulation, and optional cloud summaries with a tester API key. It is served by
@@ -372,8 +374,8 @@ The same `/generate` endpoint also supports OpenAI with server-selected provider
 
 The separate `/app/chat.html` workspace supports temporary, text-only research
 conversations. Each new turn and the assembled approved history pass through
-local LLM detection, deterministic token masking, policy checks and an independent
-Presidio guard before cloud egress. Python maintains conversation-stable tokens
+local LLM detection and policy assessment, deterministic token masking, and
+reference-only Presidio scans. Python maintains conversation-stable tokens
 and restores replies locally. Cloud replies are checked before display or reuse.
 Chat answers now consist of exact complete source excerpts from accepted user
 turns. Python verifies the source ID and quote; invented facts, edited excerpts

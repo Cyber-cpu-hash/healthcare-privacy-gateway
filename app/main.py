@@ -34,7 +34,7 @@ from app.frontend import frontend
 from app.local_review_budget import review_for_request as review_privacy
 from app.local_review_budget import reserve_for_request
 from app import llm_phi
-from app.cloud_guard import check as check_cloud_guard
+from app.cloud_guard import reference_check as check_cloud_guard
 from app.chat_store import ChatStore
 from app.chat_routes import router as chat_router
 
@@ -46,9 +46,13 @@ def detect_for_request(text, request):
     if detector != 'local_llm':
         raise GenerationError('PHI_DETECTION_UNAVAILABLE', 503)
     entities, metadata = llm_phi.detect(text, reserve=lambda: reserve_for_request(request))
+    try:
+        reference = {'status': 'complete', 'entities': detect_phi(text)}
+    except Exception:
+        reference = {'status': 'unavailable', 'entities': []}
     comparison = {'primary': 'local_llm',
                   'local_llm': {**metadata, 'status': 'complete', 'entities': entities},
-                  'presidio': {'status': 'complete', 'entities': detect_phi(text)}}
+                  'presidio': {**reference, 'mode': 'reference_only'}}
     if request is not None:
         # Audit configuration and counts only, never extracted values or source text.
         request.state.phi_detection = {**metadata, 'primary': 'local_llm',
@@ -166,12 +170,14 @@ def analyze_request(
         phi_entities
     )
 
-    decision = decide(request.text, phi_entities, 'analyze', 'local')
-    # Legacy display labels are separate from the configured routing decision.
-    hcs = classify_hcs(
-        request.text,
-        phi_entities, decision.sensitivity
-    )
+    decision = decide(request.text, phi_entities, 'analyze', 'local',
+                      (comparison or {}).get('local_llm', {}).get('assessment'))
+    if decision.security_labels:
+        hcs = {'confidentiality': decision.security_labels['meta']['security'][0]['code'],
+               'sensitivity': decision.sensitivity}
+    else:
+        # Only the explicit legacy detector path uses legacy display labels.
+        hcs = classify_hcs(request.text, phi_entities, decision.sensitivity)
 
     # 4. Policy decision
     action = decision.action
@@ -202,7 +208,8 @@ def simulate_request(request: SimulationRequest, http_request: Request = None):
     No cloud service is called.
     """
     entities, comparison = detect_for_request(request.text, http_request)
-    decision = decide(request.text, entities, 'simulate', 'local')
+    decision = decide(request.text, entities, 'simulate', 'local',
+                      (comparison or {}).get('local_llm', {}).get('assessment'))
     action = decision.action
     record_decision(http_request, entities, action, decision)
     masked_text, mapping = mask_phi_with_mapping(request.text, entities)
@@ -254,24 +261,19 @@ def generate_request(request: GenerationRequest, http_request: Request):
         raise GenerationError('GENERATION_AUDIT_UNAVAILABLE')
     entities, comparison = detect_for_request(request.text, http_request)
     destination = 'openai' if isinstance(settings, OpenAISettings) else 'bedrock' if isinstance(settings, BedrockSettings) else None
-    decision = decide(request.text, entities, 'generate', destination)
+    decision = decide(request.text, entities, 'generate', destination,
+                      (comparison or {}).get('local_llm', {}).get('assessment'))
     action = decision.action
     record_decision(http_request, entities, action, decision)
     masked_text, mapping = mask_phi_with_mapping(request.text, entities)
     try:
         if action != 'BLOCK' and comparison is not None:
-            try:
-                guard = check_cloud_guard(entities, comparison['presidio']['entities'],
-                                          masked_text, mapping, detect_phi)
-            except Exception:
-                raise GenerationError('PHI_GUARD_UNAVAILABLE', 503) from None
+            guard = check_cloud_guard(entities, comparison['presidio']['entities'],
+                                      masked_text, mapping, detect_phi)
+            if comparison['presidio']['status'] != 'complete':
+                guard['status'] = 'unavailable'
             comparison['cloud_guard'] = guard
             http_request.state.phi_detection['cloud_guard'] = guard
-            if guard['status'] == 'blocked':
-                action = 'BLOCK'
-                decision = decision.model_copy(update={'action': 'BLOCK',
-                    'matched_rule_ids': decision.matched_rule_ids + ['SYSTEM_BLOCK_RESIDUAL_PHI']})
-                record_decision(http_request, entities, action, decision)
         if action == "BLOCK":
             return GenerationResponse(masked_text=masked_text, policy_action=action, policy=decision,
                                       detection_comparison=comparison)

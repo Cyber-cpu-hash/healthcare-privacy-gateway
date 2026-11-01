@@ -13,13 +13,13 @@ from app.chat_masking import assemble, mask_messages, RESERVED_TOKEN
 from app.chat_store import MAX_TURNS, MAX_TOTAL_BUDGET
 from app.chat_grounding import verify_answer
 from app.chat_review import snapshot as review_snapshot, display as review_display
-from app.cloud_guard import check as cloud_guard
+from app.cloud_guard import reference_check as cloud_guard
 from app.generation import settings_from_environment
 from app.masking import restore_phi
 from app.models import ClinicalRequest
 from app.openai_provider import OpenAISettings, chat_payload, generate_chat
 from app.phi_detector import detect_phi
-from app.policy_engine import decide
+from app.policy_engine import decide, contains_ssn, retain_chat_labels
 from app.text_security import validate_note_characters
 
 router = APIRouter(route_class=AuditedRoute, dependencies=[Security(api_key_header)])
@@ -132,13 +132,18 @@ def chat_turn(body: ChatTurn, request: Request):
         originals = restored_messages(session.messages, session.mapping)
         originals.append({'role': 'user', 'content': body.text})
         context, _ = assemble(originals)
-        # Deterministic combined-context blocks can reject before GPU work.
-        decision = decide(context, [], 'chat', 'openai')
+        # Keep the independent SSN invariant, including values split across turns.
+        # Topic classification/routing is otherwise performed by the local LLM.
         user_context = '\n\n'.join(item['content'] for item in originals if item['role'] == 'user')
-        user_decision = decide(user_context, [], 'chat', 'openai')
-        if user_decision.action == 'BLOCK':
-            decision = user_decision
-        if decision.action == 'BLOCK':
+        if contains_ssn(context) or contains_ssn(user_context):
+            decision = decide(user_context, [], 'chat', 'openai', {
+                'confidentiality': 'V', 'sensitivity': [], 'action': 'BLOCK', 'uncertain': False})
+            decision.authority = 'system'
+            decision.model_action = None
+            if decision.security_labels:
+                decision.matched_rule_ids = ['SYSTEM_BLOCK_SSN']
+                for label in decision.security_labels['meta']['security']:
+                    label['extension'][1]['valueReference']['identifier']['value'] = 'gateway-ssn-invariant'
             record_decision(request, [], 'BLOCK', decision)
             return {**chats.describe(session), 'status': 'blocked', 'policy': decision.model_dump(),
                     'privacy_review': review_display(review_snapshot(originals, None, decision), body.text)}
@@ -147,24 +152,17 @@ def chat_turn(body: ChatTurn, request: Request):
         findings, comparison = detect_for_request(context, request)
         messages, mapping, spans = mask_messages(originals, findings, session.mapping)
         masked_context, _ = assemble(messages)
-        decision = decide(context, spans, 'chat', 'openai')
+        decision = decide(context, spans, 'chat', 'openai', comparison['local_llm'].get('assessment'))
+        decision = retain_chat_labels(decision, session.reviews)
         record_decision(request, spans, decision.action, decision)
         if decision.action == 'BLOCK':
             return {**chats.describe(session), 'status': 'blocked', 'policy': decision.model_dump(),
                     'privacy_review': review_display(review_snapshot(
                         originals, comparison, decision, messages[-1]['content']), body.text)}
-        try:
-            guard = cloud_guard(spans, comparison['presidio']['entities'], masked_context, mapping, detect_phi)
-        except Exception:
-            raise GenerationError('PHI_GUARD_UNAVAILABLE', 503) from None
+        guard = cloud_guard(spans, comparison['presidio']['entities'], masked_context, mapping, detect_phi)
+        if comparison['presidio']['status'] != 'complete':
+            guard['status'] = 'unavailable'
         request.state.phi_detection['cloud_guard'] = guard
-        if guard['status'] != 'passed':
-            decision = decision.model_copy(update={'action': 'BLOCK',
-                'matched_rule_ids': decision.matched_rule_ids + ['SYSTEM_BLOCK_RESIDUAL_PHI']})
-            record_decision(request, spans, 'BLOCK', decision)
-            return {**chats.describe(session), 'status': 'blocked', 'policy': decision.model_dump(),
-                    'privacy_review': review_display(review_snapshot(
-                        originals, comparison, decision, messages[-1]['content'], guard), body.text)}
         _, budget = chat_payload(messages, settings.model_id)
         reservation_budget = budget + MAX_OUTPUT_TOKENS
         if session.spent_budget + reservation_budget > MAX_TOTAL_BUDGET:
@@ -194,8 +192,10 @@ def chat_turn(body: ChatTurn, request: Request):
             if any(value in reply for value in mapping.values()):
                 raise ValueError('Unmasked known identifier')
             output_guard = cloud_guard([], [], reply, mapping, detect_phi)
-            output_decision = decide(reply, [], 'chat', 'openai')
-            if output_guard['status'] != 'passed' or output_decision.action == 'BLOCK':
+            request.state.phi_detection['output_reference'] = output_guard
+            # verify_answer already restricts output to complete exact excerpts
+            # of approved masked user turns. Presidio cannot reject those excerpts.
+            if contains_ssn(reply):
                 raise ValueError('Unsafe assistant output')
         except Exception:
             request.state.audit_action = 'BLOCK'

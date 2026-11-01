@@ -57,7 +57,7 @@ class ChatTests(unittest.TestCase):
         self.addCleanup(self.client.close)
         settings = patch('app.chat_routes.settings_from_environment', return_value=OpenAISettings())
         settings.start(); self.addCleanup(settings.stop)
-        detector = patch('app.main.llm_phi.detect', side_effect=lambda text,reserve:(reserve() and entities(text), {'model_id':'gemma3:12b'}))
+        detector = patch('app.main.llm_phi.detect', side_effect=lambda text,reserve:(reserve() and entities(text), {'model_id':'gemma3:12b', 'assessment': {'confidentiality':'N','sensitivity':[],'action':'ALLOW','uncertain':False}}))
         self.llm = detector.start(); self.addCleanup(detector.stop)
         for path in ['app.main.detect_phi','app.chat_routes.detect_phi']:
             p = patch(path, side_effect=entities); p.start(); self.addCleanup(p.stop)
@@ -98,7 +98,7 @@ class ChatTests(unittest.TestCase):
         self.assertEqual(review['masked_user_message'], '[PERSON_001] attended a routine visit.')
         self.assertIn('[PERSON_001]', review['validated_model_response'])
         self.assertEqual(review['detectors']['local_llm']['entities'][0]['value'], 'Jane Doe')
-        self.assertEqual(review['guard']['status'], 'passed')
+        self.assertEqual(review['guard']['status'], 'clear')
         self.assertNotIn('Jane Doe', json.dumps(self.chats._sessions['one'].reviews))
         second = self.turn('John Smith attended.', version=1).json()['privacy_review']
         self.assertEqual([e['value'] for e in second['detectors']['local_llm']['entities']], ['John Smith'])
@@ -116,12 +116,12 @@ class ChatTests(unittest.TestCase):
         self.assertEqual(review['detectors']['local_llm']['status'], 'not_run')
         self.llm.assert_not_called(); self.cloud.assert_not_called()
         self.assertEqual(self.state().json()['reviews'], [])
-        self.llm.side_effect=lambda text,reserve:(reserve() and [],{'model_id':'gemma3:12b'})
+        self.llm.side_effect=lambda text,reserve:(reserve() and [],{'model_id':'gemma3:12b', 'assessment': {'confidentiality':'N','sensitivity':[],'action':'ALLOW','uncertain':False}})
         review=self.turn().json()['privacy_review']
-        self.assertEqual(review['guard']['status'],'blocked')
+        self.assertEqual(review['guard']['status'],'findings')
         self.assertEqual(review['detectors']['presidio']['entities'][0]['value'],'Jane Doe')
-        self.assertIsNone(review['validated_model_response'])
-        self.assertEqual(self.state().json()['reviews'], [])
+        self.assertEqual(review['validated_model_response'], INSUFFICIENT)
+        self.assertEqual(len(self.state().json()['reviews']), 1)
 
     def test_rejected_output_and_failed_audit_do_not_expose_diagnostics(self):
         self.cloud.return_value['text'] = 'SECRET_UNVALIDATED_MODEL_OUTPUT'
@@ -164,12 +164,39 @@ class ChatTests(unittest.TestCase):
         self.assertEqual(response.json()['status'],'blocked')
         self.assertEqual(self.cloud.call_count,1)
 
-    def test_presidio_veto_when_llm_returns_no_findings(self):
-        self.llm.side_effect=lambda text,reserve:(reserve() and [],{'model_id':'gemma3:12b'})
+    def test_presidio_is_reference_when_llm_returns_no_findings(self):
+        self.llm.side_effect=lambda text,reserve:(reserve() and [],{'model_id':'gemma3:12b', 'assessment': {'confidentiality':'N','sensitivity':[],'action':'ALLOW','uncertain':False}})
         response=self.turn()
-        self.assertEqual(response.json()['status'],'blocked')
+        self.assertEqual(response.json()['status'],'complete')
+        self.cloud.assert_called_once()
+        self.assertEqual(response.json()['guard']['status'],'findings')
+
+    def test_missing_model_policy_fails_before_cloud(self):
+        self.llm.side_effect = lambda text, reserve: ([], {'model_id': 'test'})
+        response = self.turn('Routine visit.')
+        self.assertEqual(response.status_code, 503)
         self.cloud.assert_not_called()
-        self.assertEqual(self.state().json()['messages'],[])
+        self.assertEqual(self.state().json()['messages'], [])
+
+    def test_local_model_sensitive_decision_blocks_without_presidio_vote(self):
+        self.llm.side_effect = lambda text, reserve: ([], {'model_id': 'test', 'assessment': {
+            'confidentiality': 'R', 'sensitivity': ['MENTAL_HEALTH'],
+            'action': 'BLOCK', 'uncertain': False}})
+        response = self.turn('Synthetic sensitive note.')
+        self.assertEqual(response.json()['status'], 'blocked')
+        self.assertEqual(response.json()['policy']['authority'], 'local_llm')
+        self.cloud.assert_not_called()
+        self.assertEqual(self.state().json()['messages'], [])
+
+    def test_presidio_outage_does_not_block_chat(self):
+        with patch('app.main.detect_phi', side_effect=RuntimeError('PRIVATE')), \
+             patch('app.chat_routes.detect_phi', side_effect=RuntimeError('PRIVATE')):
+            response = self.turn()
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['guard']['status'], 'unavailable')
+        self.assertEqual(response.json()['privacy_review']['detectors']['presidio']['status'], 'unavailable')
+        self.assertNotIn('PRIVATE', response.text)
+        self.cloud.assert_called_once()
 
     def test_duplicate_and_stale_version_skip_inference(self):
         operation=uuid4(); self.turn(operation=operation)
@@ -233,13 +260,13 @@ class ChatTests(unittest.TestCase):
         self.assertEqual(self.audit.events[-1].model_metadata.get('grounding',{}).get('status'),'rejected_evidence')
         self.assertNotIn('130/85',json.dumps(self.state().json()))
 
-    def test_verified_reply_still_passes_independent_output_guard(self):
+    def test_presidio_output_findings_do_not_reject_verified_reply(self):
         self.cloud.return_value['text']=json.dumps({'status':'answered','evidence':[
             {'source_id':'U1','quote':'[PERSON_001] attended a routine visit.'}]})
-        with patch('app.chat_routes.cloud_guard',side_effect=[{'status':'passed'}, {'status':'blocked'}]):
+        with patch('app.chat_routes.cloud_guard',side_effect=[{'status':'clear'}, {'status':'findings'}]):
             response=self.turn()
-        self.assertEqual(response.status_code,502)
-        self.assertEqual(self.state().json()['messages'],[])
+        self.assertEqual(response.status_code,200)
+        self.assertEqual(len(self.state().json()['messages']),2)
 
     def test_audit_failure_prevents_commit_and_unlocks(self):
         self.audit.final_failure=True

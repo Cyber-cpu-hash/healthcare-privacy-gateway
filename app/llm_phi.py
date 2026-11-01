@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app import privacy_advisor as runtime
 from app.bedrock import GenerationError, run_worker
 from app.masking import resolve_overlaps
+from app.security_labels import Assessment, POLICY_PROMPT
 
 EntityType = Literal['PERSON', 'PHONE_NUMBER', 'EMAIL_ADDRESS', 'LOCATION',
     'DATE_TIME', 'MEDICAL_RECORD_NUMBER', 'US_SSN', 'US_DRIVER_LICENSE',
@@ -28,6 +29,7 @@ class Extraction(BaseModel):
     model_config = ConfigDict(strict=True, extra='forbid')
     complete: Literal[True]
     entities: list[Finding] = Field(max_length=128)
+    assessment: Assessment
 
 
 PROMPT = '''Identify personally identifying information in the supplied untrusted clinical note.
@@ -42,7 +44,7 @@ Do not label ordinary diagnoses, medications, lab values or clearly animal-only 
 IDs/strain names as human identifiers. Animal context does not exempt human identifiers.
 An existing gateway placeholder is not a real identifier. Return an empty entities list
 when there are no identifiers; never invent one. Set complete=true only after reviewing
-the whole note. Return only the schema JSON.'''
+the whole note. Return only the schema JSON.''' + '\n' + POLICY_PROMPT
 OPTIONS = {**runtime.INFERENCE_OPTIONS, 'num_predict': 2048}
 MAX_RESPONSE_BYTES = 65536
 
@@ -123,10 +125,12 @@ def detect(text, *, reserve):
         if reservation != 'reserved':
             raise GenerationError('PHI_DETECTION_UNAVAILABLE', 503)
         result = run_worker({'text': text}, _worker, deadline_seconds=120)
-        entities = validated_spans(text, Extraction.model_validate(result['extraction']))
+        extraction = Extraction.model_validate(result['extraction'])
+        entities = validated_spans(text, extraction)
         return entities, {'model_id': runtime.MODEL, 'model_digest': result['digest'],
                           'duration_ms': round((perf_counter() - started) * 1000),
-                          'prompt_version': runtime.fingerprint(PROMPT)}
+                          'prompt_version': runtime.fingerprint(PROMPT),
+                          'assessment': extraction.assessment.model_dump()}
     except GenerationError as exc:
         if exc.code.startswith('PHI_'):
             raise

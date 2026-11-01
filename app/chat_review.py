@@ -13,7 +13,7 @@ def snapshot(originals, comparison, policy, masked=None, guard=None, reply=None,
         current = [item for item in (source or {}).get('entities', [])
                    if start <= item['start'] < item['end'] <= end]
         result['detectors'][name] = {
-            'status': 'complete' if source is not None else 'not_run',
+            'status': source.get('status', 'complete') if source is not None else 'not_run',
             'count': len(current),
             'entities': [{'entity_type': item['entity_type'], 'score': item['score'],
                           'start': item['start'] - start, 'end': item['end'] - start}
