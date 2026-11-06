@@ -4,6 +4,7 @@ boto3>=1.42,<2
 anyio>=4,<5
 uvicorn
 pydantic
+pypdf==6.18.0
 
 presidio-analyzer
 spacy

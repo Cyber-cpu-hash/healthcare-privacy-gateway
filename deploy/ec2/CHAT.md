@@ -74,8 +74,10 @@ state/locking layer; do not simply increase workers with this implementation.
 
 Browser state and keys are memory-only. Navigation clears the chat and requests
 closure. The page hides notes on blur and clears on expiry. Replies are rendered
-as plain text. HTTP caching, browser storage, markdown execution, tools, uploads,
+as plain text. HTTP caching, browser storage, markdown execution, tools,
 provider history and streaming are not used.
+Optional PDF uploads use a separate, isolated text-extraction service;
+see [PDF deployment](PDF.md).
 
 Validation: `python -m unittest discover -s tests -q` with an isolated
 `AUDIT_TEST_DATABASE_URL`; `node --test tests/*test.cjs`. Live smoke tests must use

@@ -171,6 +171,15 @@ class ChatTests(unittest.TestCase):
         self.cloud.assert_called_once()
         self.assertEqual(response.json()['guard']['status'],'findings')
 
+    def test_configured_block_does_not_commit_chat_or_reserve_cloud(self):
+        response = self.turn('HIV screen negative.')
+        self.assertEqual(response.json()['status'], 'blocked')
+        self.assertEqual(response.json()['policy']['model_action'], 'ALLOW')
+        self.assertIn('BLOCK_HIV', response.json()['policy']['configured_rule_ids'])
+        self.cloud.assert_not_called()
+        self.assertEqual(self.audit.operations, set())
+        self.assertEqual(self.state().json()['messages'], [])
+
     def test_missing_model_policy_fails_before_cloud(self):
         self.llm.side_effect = lambda text, reserve: ([], {'model_id': 'test'})
         response = self.turn('Routine visit.')

@@ -14,6 +14,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 
 from app.auth import verify_api_key
+from app.pdf_worker import MAX_BYTES as MAX_PDF_BYTES, DOCX_MIME
 
 
 def positive_integer(name, default):
@@ -105,12 +106,14 @@ class RequestLimitsMiddleware:
 
     async def __call__(self, scope, receive, send):
         audit_read = scope['type'] == 'http' and scope['method'] == 'GET' and scope['path'].rstrip('/') == '/audit/events'
-        if not audit_read and (scope["type"] != "http" or scope["method"] != "POST" or scope["path"].rstrip("/") not in {"/analyze", "/simulate", "/generate", "/auth/verify", '/chat/open', '/chat/state', '/chat/turn', '/chat/close'}):
+        pdf_upload = scope['type'] == 'http' and scope['method'] == 'POST' and scope['path'].rstrip('/') == '/chat/pdf-text'
+        if not audit_read and (scope["type"] != "http" or scope["method"] != "POST" or scope["path"].rstrip("/") not in {"/analyze", "/simulate", "/generate", "/auth/verify", '/chat/open', '/chat/state', '/chat/turn', '/chat/close', '/chat/pdf-text'}):
             await self.app(scope, receive, send)
             return
 
         request = Request(scope)
         limiter = scope["app"].state.request_limiter
+        body_limit = MAX_PDF_BYTES if pdf_upload else limiter.max_body_bytes
 
         async def reject(status, detail, retry_after=None):
             headers = {"X-Request-ID": str(uuid4()), 'Cache-Control': 'no-store'}
@@ -165,17 +168,21 @@ class RequestLimitsMiddleware:
         if request.headers.get("Content-Encoding", "identity").lower() != "identity":
             await reject(415, "Compressed request bodies are not supported")
             return
+        if pdf_upload and os.environ.get('PDF_UPLOAD_ENABLED') != 'true':
+            await reject(503, 'PDF uploads are unavailable')
+            return
         content_types = request.headers.getlist("Content-Type")
-        if len(content_types) != 1 or content_types[0].split(";", 1)[0].strip().lower() != "application/json":
+        allowed_types = ('application/pdf', DOCX_MIME) if pdf_upload else ('application/json',)
+        if len(content_types) != 1 or content_types[0].split(";", 1)[0].strip().lower() not in allowed_types:
             request.state.security_failure = "unsupported_media_type"
-            await reject(415, "Content-Type must be application/json")
+            await reject(415, 'Content-Type must be ' + ' or '.join(allowed_types))
             return
         lengths = request.headers.getlist("Content-Length")
         if lengths:
             if len(lengths) != 1 or not lengths[0].isascii() or not lengths[0].isdigit() or len(lengths[0]) > 20:
                 await reject(400, "Invalid Content-Length")
                 return
-            if int(lengths[0]) > limiter.max_body_bytes:
+            if int(lengths[0]) > body_limit:
                 await reject(413, "Request body exceeds size limit")
                 return
 
@@ -196,7 +203,7 @@ class RequestLimitsMiddleware:
                         if message["type"] == "http.disconnect":
                             return
                         chunk = message.get("body", b"")
-                        if len(body) + len(chunk) > limiter.max_body_bytes:
+                        if len(body) + len(chunk) > body_limit:
                             await reject(413, "Request body exceeds size limit")
                             return
                         body.extend(chunk)
@@ -218,4 +225,5 @@ class RequestLimitsMiddleware:
             await self.app(scope, bounded_receive, send)
         finally:
             # Also release on validation errors, audit failures, or disconnects.
+            body.clear()
             limiter.release()

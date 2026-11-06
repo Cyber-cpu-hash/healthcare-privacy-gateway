@@ -45,7 +45,20 @@
           <form id="chat-compose">
             <div class="workflow-block"><p class="chat-workflow-label">PROTECTED CONVERSATION</p><p class="chat-workflow-help">Start with a note, then ask follow-up questions. Every message passes through local privacy checks.</p></div>
             <div class="note-block">
-              <div class="examples-card"><div class="chat-example-heading"><h3>Start with a synthetic example</h3><span class="optional">optional</span></div><p class="chat-example-help">Try a routine follow-up with a fictional patient and contact details.</p><button id="chat-example" type="button" class="quiet-button">Load example</button></div>
+              <div class="examples-card pdf-card">
+                <div class="chat-example-heading"><h3>Add a document</h3><span class="optional">optional</span></div>
+                <p class="chat-example-help" id="chat-pdf-help">One file per chat · PDF or Word (.docx) · 2 MiB · 18,000 extracted characters. PDFs may contain up to 20 pages.</p>
+                <label for="chat-pdf">Select a file</label>
+                <input id="chat-pdf" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" aria-describedby="chat-pdf-help" disabled>
+                <button id="chat-pdf-extract" type="button" class="quiet-button" disabled>Extract text</button>
+                <p id="chat-pdf-status" class="field-hint" role="status" aria-live="polite">The file is processed in memory. Extracted text is temporary chat input.</p>
+                <div id="chat-pdf-preview" hidden>
+                  <label for="chat-pdf-text">Extracted text — review before sending</label>
+                  <textarea id="chat-pdf-text" rows="6" readonly spellcheck="false"></textarea>
+                  <button id="chat-pdf-remove" type="button" class="quiet-button">Remove from draft</button>
+                  <p class="field-hint">Privacy checks run when you send. Reloading the page discards unsent document text. Start a new chat to use a different document.</p>
+                </div>
+              </div>
               <div class="note-heading"><label for="chat-message">Your note or follow-up question</label></div>
               <textarea id="chat-message" rows="10" maxlength="40000" autocomplete="off" spellcheck="false" placeholder="Enter a synthetic clinical note or ask about your conversation…" aria-describedby="chat-input-help" disabled></textarea>
               <div id="chat-input-help" class="input-footer"><span>Plain text · Unicode supported</span><span>Up to 20,000 characters</span></div>

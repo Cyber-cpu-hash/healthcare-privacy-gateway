@@ -124,7 +124,13 @@ To explicitly disable it, set `AUDIT_LOGGING_ENABLED=false` and restart.
 The application reads `DATABASE_URL` from the process environment. It does not
 automatically load `.env`.
 
+`PHI_DETECTOR` is required at startup. Set `local_llm` for the current workflow
+(with the local model and review budgets configured), or explicitly select
+`presidio` for legacy operation. Missing, empty, invalid or whitespace-padded
+values stop startup; request processing and warmup also reject them.
+
 ```powershell
+$env:PHI_DETECTOR = 'local_llm'
 .venv/Scripts/python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
@@ -201,7 +207,14 @@ are intended for the local caller only.
 
 ```powershell
 .venv/Scripts/python.exe -m pip install -r requirements-dev.txt
-.venv/Scripts/python.exe -B -m unittest discover -s tests -v
+$testPreviousDetector = $env:PHI_DETECTOR
+try {
+    # Baseline tests exercise legacy behavior; LLM/config tests override explicitly.
+    $env:PHI_DETECTOR = 'presidio'
+    .venv/Scripts/python.exe -B -m unittest discover -s tests -v
+} finally {
+    $env:PHI_DETECTOR = $testPreviousDetector
+}
 ```
 
 Tests use an in-memory audit stand-in. To also test actual PostgreSQL writes,
@@ -402,3 +415,12 @@ Only masked history is sent to OpenAI, with `store=false`, no provider conversat
 ID, no tools, no automatic retries and no streaming. Provider retention settings
 still apply; `store=false` is not a zero-retention guarantee. Audit records contain
 metadata, not the transcript or token mapping. See [chat deployment and lifecycle](deploy/ec2/CHAT.md).
+
+Protected Chat also supports an optional single-PDF text preview. The authenticated
+`POST /chat/pdf-text` endpoint accepts raw PDF bytes (maximum 2 MiB / 20 pages),
+extracts at most 18,000 characters in an isolated Linux process and returns text
+for review before sending through the ordinary chat privacy checks. Received PDFs
+are not saved to files. Active-content, encrypted and non-text PDFs are rejected;
+extracted text remains untrusted. Uploads default to disabled until the sandbox,
+memory-only proxy configuration and audit migration are verified on the server.
+See [PDF security and deployment requirements](deploy/ec2/PDF.md).

@@ -10,6 +10,11 @@
 .chat-example-help{font-size:11px;color:var(--muted);line-height:1.7;margin:8px 0 10px}
 #chat-example{border:1px solid #d7e0e5;border-radius:5px;background:#fff;padding:8px 12px}
 #chat-message{min-height:230px;resize:vertical}
+.pdf-card{margin-bottom:16px}
+#chat-pdf{display:block;width:100%;margin:10px 0;font-size:12px}
+#chat-pdf-extract,#chat-pdf-remove{border:1px solid #d7e0e5;border-radius:5px;padding:8px 12px;background:#fff}
+#chat-pdf-status{display:block;margin:10px 0;line-height:1.7}
+#chat-pdf-text{width:100%;min-height:140px;margin:10px 0;resize:vertical}
 #chat-compose .input-footer{flex-wrap:wrap;gap:6px}
 #chat-compose .limits-note{line-height:1.7;color:var(--muted)}
 .chat-result-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 24px;border-bottom:1px solid #edf0f2;flex-wrap:wrap}

@@ -21,6 +21,10 @@ from app.openai_provider import OpenAISettings, chat_payload, generate_chat
 from app.phi_detector import detect_phi
 from app.policy_engine import decide, contains_ssn, retain_chat_labels
 from app.text_security import validate_note_characters
+from app.pdf_extract import extract_pdf
+from app.input_guard import suspicious_instructions
+from app.local_review_budget import reserve_for_request
+from starlette.concurrency import run_in_threadpool
 
 router = APIRouter(route_class=AuditedRoute, dependencies=[Security(api_key_header)])
 
@@ -109,6 +113,53 @@ def close_chat(body: ChatReference, request: Request):
     return {'status': 'closed'}
 
 
+@router.post('/chat/pdf-text')
+async def pdf_text(request: Request):
+    """Authenticated raw bytes, never multipart/UploadFile or a filesystem path."""
+    enabled(request)
+    if os.environ.get('PDF_UPLOAD_ENABLED') != 'true':
+        raise GenerationError('PDF_UNAVAILABLE', 503)
+    ids = request.headers.getlist('X-Conversation-ID')
+    try:
+        if len(ids) != 1 or request.query_params:
+            raise ValueError()
+        conversation_id = UUID(ids[0])
+    except ValueError:
+        raise GenerationError('PDF_INVALID_REQUEST', 422) from None
+    chats = request.app.state.chat_store
+    session = chats.acquire(request.state.audit_tester_id, conversation_id)
+    deferred = False
+    try:
+        if session.pdf_used:
+            raise GenerationError('PDF_ALREADY_ADDED', 409)
+        request.app.state.pdf_limiter.admit(request.state.audit_tester_id)
+        data = await request.body()  # Middleware already authenticated and bounded it.
+        media_type = request.headers['content-type'].split(';', 1)[0].strip().lower()
+        result = await run_in_threadpool(extract_pdf, data, lambda: reserve_for_request(request), media_type)
+        del data
+        if session.expired(chats.clock()):
+            raise GenerationError('CHAT_NOT_FOUND', 404)
+        kind = 'pdf' if media_type == 'application/pdf' else 'docx'
+        request.state.model_metadata = {kind: {'pages': result['pages'],
+            'characters': len(result['text']), 'status': 'extracted'}}
+        # Consume the single-document slot only after the audit write succeeds.
+        def finalize(success):
+            try:
+                if success and not session.expired(chats.clock()):
+                    session.pdf_used = True
+                elif session.expired(chats.clock()):
+                    session.clear()
+            finally:
+                session.lock.release()
+        request.state.chat_finalize = finalize
+        deferred = True
+        return {**chats.describe(session), **result, 'pdf_used': True,
+                'status': 'extracted', 'privacy_checked': False}
+    finally:
+        if not deferred:
+            session.lock.release()
+
+
 @router.post('/chat/turn')
 def chat_turn(body: ChatTurn, request: Request):
     from app.main import detect_for_request
@@ -132,6 +183,9 @@ def chat_turn(body: ChatTurn, request: Request):
         originals = restored_messages(session.messages, session.mapping)
         originals.append({'role': 'user', 'content': body.text})
         context, _ = assemble(originals)
+        if suspicious_instructions(context):
+            request.state.audit_action = 'BLOCK'
+            raise GenerationError('PROMPT_INJECTION_BLOCKED', 422)
         # Keep the independent SSN invariant, including values split across turns.
         # Topic classification/routing is otherwise performed by the local LLM.
         user_context = '\n\n'.join(item['content'] for item in originals if item['role'] == 'user')

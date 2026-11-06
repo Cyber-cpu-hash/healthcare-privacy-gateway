@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.text_security import classification_text
 from app.security_labels import Assessment, labels, CONFIDENTIALITY, VERSION as PROFILE_VERSION
+from app.detector_config import configured_detector, DetectorConfigurationError
 
 
 class PolicyUnavailable(Exception):
@@ -66,6 +67,7 @@ class PolicyDecision(BaseModel):
     security_labels: dict | None = None
     profile_version: str | None = None
     model_action: Literal['BLOCK', 'MASK', 'ALLOW'] | None = None
+    configured_rule_ids: list[str] = Field(default_factory=list)
 
 
 def load_policy():
@@ -116,12 +118,16 @@ def contains_ssn(text):
 
 
 def decide(text, entities, workflow, destination, assessment=None):
+    try:
+        detector = configured_detector()
+    except DetectorConfigurationError:
+        raise PolicyUnavailable() from None
     policy, digest = load_policy()
     context = f'{workflow}:{destination}'
     if context not in policy.approved_contexts:
         return PolicyDecision(version=policy.version, sha256=digest, action='BLOCK',
                               matched_rule_ids=['SYSTEM_CONTEXT_DENIED'], context='unapproved', authority='system')
-    if os.environ.get('PHI_DETECTOR') == 'local_llm':
+    if detector == 'local_llm':
         if assessment is None:
             raise PolicyUnavailable()
         try:
@@ -132,7 +138,16 @@ def decide(text, entities, workflow, destination, assessment=None):
         action = assessed.action
         model_action = assessed.action
         ids = ['LOCAL_LLM_' + action]
-        # These are server safety invariants, not Presidio findings or topic regexes.
+        # Explicit administrator rules are mandatory in both detector modes.
+        # Only primary detector entities are supplied here; Presidio cannot vote.
+        matches = matching_rules(policy, text, entities)
+        configured_ids = [rule.id for rule in matches]
+        ids.extend(configured_ids)
+        configured_block = any(rule.action == 'BLOCK' for rule in matches)
+        if configured_block:
+            action = 'BLOCK'
+        # Routing categories are not automatically clinical sensitivity labels:
+        # custom categories may not belong to the profile's terminology at all.
         if contains_ssn(text) or 'US_SSN' in kinds:
             action = 'BLOCK'
             ids.append('SYSTEM_BLOCK_SSN')
@@ -149,7 +164,9 @@ def decide(text, entities, workflow, destination, assessment=None):
             ids.append('SYSTEM_MASK_WITHOUT_IDENTIFIERS')
         return PolicyDecision(version=policy.version, sha256=digest, action=action,
                               matched_rule_ids=ids, context=context,
-                              sensitivity=assessed.sensitivity, authority='local_llm',
+                              sensitivity=assessed.sensitivity,
+                              authority='system' if configured_block else 'local_llm',
+                              configured_rule_ids=configured_ids,
                               profile_version=PROFILE_VERSION, model_action=model_action,
                               security_labels=labels(assessed, policy.version))
     matches = matching_rules(policy, text, entities)

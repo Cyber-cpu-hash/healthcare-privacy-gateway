@@ -1,0 +1,52 @@
+[Unit]
+Description=Isolated single-document PDF parser
+
+[Service]
+Type=exec
+DynamicUser=yes
+RootDirectory=/var/lib/gateway-pdf-root
+MountAPIVFS=yes
+BindReadOnlyPaths=/usr /lib /lib64
+BindReadOnlyPaths=/opt/healthcare-privacy-gateway/.venv/lib/python3.12/site-packages/pypdf:/parser/pypdf
+BindReadOnlyPaths=/opt/healthcare-privacy-gateway/app/pdf_worker.py:/worker.py
+ExecStart=/usr/bin/python3 -I -B /worker.py
+StandardInput=socket
+StandardOutput=socket
+StandardError=null
+Environment=LANG=C.UTF-8
+UnsetEnvironment=OPENAI_API_KEY AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN DATABASE_URL GATEWAY_API_KEYS
+PrivateNetwork=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@mount @network-io @privileged
+SystemCallErrorNumber=EPERM
+RestrictAddressFamilies=AF_UNIX
+RuntimeMaxSec=8
+TimeoutStopSec=1
+KillMode=control-group
+MemoryMax=512M
+MemorySwapMax=0
+TasksMax=1
+LimitAS=536870912
+LimitCPU=5
+LimitCORE=0
+LimitFSIZE=0
+LimitNOFILE=32
+UMask=0077

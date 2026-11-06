@@ -2,6 +2,7 @@
 (() => {
   const $ = id => document.getElementById(id);
   let key = '', chat = null, busy = false, epoch = 0, controller = null, attempt = null;
+  let pdfText = '';
   let lastActivity = Date.now(), idleDeadline = 0, absoluteDeadline = 0;
   const status = value => { $('chat-status').textContent = value; };
   const keyControls = window.GatewayKeyControls({prefix:'chat', clear:() => clear('Key and chat cleared. Reconnect to begin.')});
@@ -13,6 +14,9 @@
     $('chat-sync').disabled = busy || !chat;
     $('chat-send').disabled = busy || !chat;
     $('chat-message').disabled = busy || !chat;
+    $('chat-pdf').disabled = busy || !chat || !!chat.pdf_used;
+    $('chat-pdf-extract').disabled = busy || !chat || !!chat.pdf_used;
+    $('chat-pdf-remove').disabled = busy || !pdfText;
   }
   function deadlines(data) {
     idleDeadline = Date.now() + data.idle_seconds_remaining * 1000;
@@ -38,6 +42,9 @@
     const action = review.policy?.action;
     const reason = review.policy?.matched_rule_ids || [];
     section(parent, 'Privacy decision', `${action || 'Unavailable'} · ${blocked ? 'Not sent to cloud. Not added to approved history.' : 'Passed the configured forwarding checks.'}${reason.length ? '\nRules: ' + reason.join(', ') : ''}`);
+    if (blocked && review.policy?.configured_rule_ids?.length) {
+      section(parent, 'Configured policy restriction', `Matched rules: ${review.policy.configured_rule_ids.join(', ')}. Local model assessment: ${review.policy.model_action || 'unavailable'}. Explicit blocking rules cannot be overridden by the model.`);
+    }
     const details = document.createElement('details'); details.className = 'chat-privacy-details';
     const summary = document.createElement('summary'); summary.textContent = 'Privacy details'; details.append(summary);
     if (review.policy?.security_labels) {
@@ -85,6 +92,9 @@
     const oldKey = key, oldChat = chat;
     epoch++; controller?.abort(); controller = null;
     key = ''; chat = null; attempt = null; busy = false;
+    pdfText = ''; $('chat-pdf').value = ''; $('chat-pdf-text').value = '';
+    $('chat-pdf-preview').hidden = true;
+    $('chat-pdf-status').textContent = 'The file is processed in memory. Extracted text is temporary chat input.';
     keyControls.hide(); keyControls.status('Enter your key, then select Verify key.');
     lastActivity = Date.now(); idleDeadline = 0; absoluteDeadline = 0;
     $('chat-key').value = ''; $('chat-message').value = ''; $('chat-messages').replaceChildren(); $('chat-blocked').replaceChildren();
@@ -96,6 +106,21 @@
     }
   }
   const errors = {
+    DOCX_REVISIONS:'This document contains tracked changes. Review and accept or reject the changes in Word, then save a new copy.',
+    DOCX_HIDDEN:'The document uses hidden text or formatting the gateway cannot verify. Review it in Word and make a plain copy with automatic text color on a white background.',
+    DOCX_COMMENTS:'Remove comments in Word and save a clean copy before uploading.',
+    DOCX_EXTERNAL:'Remove external links or linked resources in Word before uploading.',
+    DOCX_REJECTED:'Use a plain .docx with body paragraphs or tables. Macros, embedded objects and unsupported document features are rejected.',
+    PDF_UNAVAILABLE:'Document extraction is disabled or its secure sandbox is unavailable. No cloud request was sent.',
+    PDF_REJECTED:'The PDF could not be safely extracted. Use a text PDF without forms, annotations, attachments or active content, within 20 pages and 18,000 extracted characters. No cloud request was sent.',
+    PDF_TIMEOUT:'Document processing exceeded its time limit. No cloud request was sent.',
+    PDF_BUSY:'Document extraction is busy. Wait before trying again.',
+    PDF_RATE_LIMIT:'Document limit reached: wait at least 20 seconds between attempts; up to 3 attempts per 10 minutes per tester. Failed attempts count too.',
+    PDF_SUSPICIOUS_TEXT:'Document contains instructions that may interfere with privacy checks. It was withheld; no LLM was called.',
+    PROMPT_INJECTION_BLOCKED:'Text contains instructions that may interfere with privacy checks. The request was withheld before calling an LLM.',
+    PDF_DAILY_LIMIT:'Your daily local-processing allowance is used up. No cloud request was sent.',
+    PDF_ALREADY_ADDED:'One document has already been extracted for this chat. Start a new chat for another document.',
+    PDF_INVALID_REQUEST:'The Document upload request is invalid. Reconnect and try again.',
     CHAT_NOT_FOUND:'Chat expired or is no longer available. End this session and reconnect.',
     CHAT_BUSY:'This chat is processing another request. Wait for it to finish.',
     CHAT_VERSION_CONFLICT:'The conversation changed. Select Reload conversation to get its current state.',
@@ -116,12 +141,13 @@
     GENERATION_DISABLED:'Cloud generation is disabled.',
     MODEL_UNKNOWN_PLACEHOLDERS:'The answer contained invalid tokens and was withheld. An attempt was consumed.',
   };
-  async function api(path, body, current) {
+  async function api(path, body, current, isPdf = false) {
     const active = new AbortController(); controller = active;
-    const timer = setTimeout(() => active.abort(), 195000);
+    const timer = setTimeout(() => active.abort(), isPdf ? 30000 : 195000);
     try {
-      const response = await fetch(path, {method:'POST',headers:{'Content-Type':'application/json','X-API-Key':key,'X-Gateway-Client':'ui'},
-        body:JSON.stringify(body),signal:active.signal,credentials:'omit',redirect:'error',cache:'no-store'});
+      const response = await fetch(path, {method:'POST',headers:{'Content-Type':isPdf ? (/\.docx$/i.test(body.name) ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' : 'application/pdf') : 'application/json','X-API-Key':key,'X-Gateway-Client':'ui',
+        ...(isPdf ? {'X-Conversation-ID':chat.conversation_id} : {})},
+        body:isPdf ? body : JSON.stringify(body),signal:active.signal,credentials:'omit',redirect:'error',cache:'no-store'});
       if (current !== epoch) return null;
       const data = await response.json();
       if (current !== epoch) return null;
@@ -131,7 +157,7 @@
           keyControls.status('API key not accepted.', 'error');
           return null;
         }
-        const message = errors[data.code] || (response.status === 401 ? 'Tester key not accepted.' : response.status === 422 ? 'Check the message length and avoid reserved token syntax.' : response.status === 429 ? 'Request limit reached. Wait before trying again.' : 'Request failed. A cloud attempt may have been consumed; do not create a new turn to retry automatically.');
+        const message = errors[data.code] || (isPdf ? 'Document upload was rejected or is unavailable. Check the 2 MiB limit and wait before retrying. No cloud request was sent.' : response.status === 401 ? 'Tester key not accepted.' : response.status === 422 ? 'Check the message length and avoid reserved token syntax.' : response.status === 429 ? 'Request limit reached. Wait before trying again.' : 'Request failed. A cloud attempt may have been consumed; do not create a new turn to retry automatically.');
         status(message + (response.headers.get('X-Request-ID') ? ` Request ID: ${response.headers.get('X-Request-ID')}` : ''));
         return null;
       }
@@ -166,8 +192,8 @@
   });
   $('chat-compose').addEventListener('submit', async event => {
     event.preventDefault(); if (busy || !chat) return;
-    const text = $('chat-message').value;
-    if (!text.trim() || Array.from(text).length > 20000 || new TextEncoder().encode(text).length > 80000) { status('Enter 1–20,000 characters within the request size limit.'); return; }
+    const text = $('chat-message').value + (pdfText ? '\n\nDocument text:\n' + pdfText : '');
+    if (!text.trim() || Array.from(text).length > 20000 || new TextEncoder().encode(text).length > 80000) { status('The message and document together must contain 1–20,000 characters within the request size limit.'); return; }
     const signature = JSON.stringify([chat.conversation_id,chat.version,text]);
     if (!attempt || attempt.signature !== signature) attempt = {signature,id:crypto.randomUUID()};
     const current = epoch; busy = true; controls(); lastActivity = Date.now();
@@ -183,6 +209,8 @@
       bubble('user',text); const answer = bubble('assistant',result.reply);
       privacyReview(answer, result.privacy_review);
       chat = result; deadlines(result); attempt = null; $('chat-message').value = '';
+      pdfText = ''; $('chat-pdf-text').value = ''; $('chat-pdf-preview').hidden = true;
+      if (chat.pdf_used) $('chat-pdf-status').textContent = 'Document text was submitted with this conversation. Start a new chat to add another document.';
       status(result.grounding?.status === 'verified_excerpts'
         ? `Verified excerpts from user messages ${result.grounding.source_ids.map(id => id.slice(1)).join(', ')}. Identifiers restored locally.`
         : 'Not enough verified source evidence to answer. You can provide more context.');
@@ -190,6 +218,34 @@
     busy = false; controls();
   });
   $('chat-message').addEventListener('input', () => { if (!busy) attempt = null; });
+  $('chat-pdf-extract').addEventListener('click', async () => {
+    if (busy || !chat || chat.pdf_used) return;
+    const files = $('chat-pdf').files;
+    if (!files || files.length !== 1 || !/\.(?:pdf|docx)$/i.test(files[0].name) || files[0].size <= 0 || files[0].size > 2*1024*1024) {
+      status('Select one PDF or Word (.docx) file up to 2 MiB.'); return;
+    }
+    const file = files[0], current = epoch;
+    busy = true; controls(); lastActivity = Date.now();
+    status('Extracting plain text in the isolated document parser. No LLM is called.');
+    const pending = api('/chat/pdf-text', file, current, true);
+    $('chat-pdf').value = ''; // Do not retain the selected file after dispatch.
+    const result = await pending;
+    if (current !== epoch) return;
+    if (result?.status === 'extracted') {
+      chat = {...chat, pdf_used:true};
+      pdfText = result.text; attempt = null;
+      $('chat-pdf-text').value = pdfText; $('chat-pdf-preview').hidden = false;
+      $('chat-pdf-status').textContent = `${result.pages == null ? 'Word text extracted' : result.pages + ' page(s) extracted'}. Review the text, then send it with your message. The file is not retained.`;
+      status('Text extracted. Privacy checks have not run yet; they run when you send.');
+    }
+    busy = false; controls();
+  });
+  $('chat-pdf-remove').addEventListener('click', () => {
+    if (busy) return;
+    pdfText = ''; attempt = null; $('chat-pdf-text').value = ''; $('chat-pdf-preview').hidden = true;
+    $('chat-pdf-status').textContent = 'Document removed from draft. Start a new chat to add another document.';
+    controls();
+  });
   $('chat-sync').addEventListener('click', async () => {
     if (busy || !chat) return;
     const current = epoch; busy = true; controls();
@@ -204,7 +260,6 @@
   });
   $('chat-end').addEventListener('click', () => clear('Chat ended. Server deletion was requested; expiry also removes temporary state.'));
   $('chat-key').addEventListener('input', () => keyControls.status('Enter your key, then select Verify key.'));
-  $('chat-example').addEventListener('click', () => { if (!busy) { $('chat-message').value = 'Synthetic patient Jane Doe, email jane.doe@example.com, attended routine follow-up. Blood pressure is stable. Summarize the visit.'; attempt = null; } });
   function expire() {
     const now = Date.now();
     if ((chat && (now >= idleDeadline || now >= absoluteDeadline)) || now - lastActivity >= 15*60*1000) clear('Session expired. Reconnect to begin another chat.');

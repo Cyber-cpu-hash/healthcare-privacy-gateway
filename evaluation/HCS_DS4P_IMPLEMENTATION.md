@@ -29,8 +29,16 @@ Official guidance:
 1. One bounded local inference extracts exact identifier values and returns an
    `assessment`: confidentiality, sensitivity, action and uncertainty.
 2. Python validates the response, finds spans and applies deterministic masks.
-3. The local model's assessment determines routing, subject to server invariants.
-   The previous topic regex rules do not route requests in this mode.
+3. The local model's assessment determines routing, subject to server invariants
+   and mandatory configured rules. Pattern BLOCK rules run against normalized
+   text; entity rules use only primary detector findings. Any configured BLOCK
+   overrides the model. Matching failures stop processing before cloud dispatch.
+   `model_action` preserves the model's recommendation, `configured_rule_ids`
+   records matching rules, and a configured block has `authority=system`.
+   Rule categories are not promoted into clinical labels: a custom category may
+   not be an approved profile term, and a keyword match is not a diagnosis.
+   The shipped broad keyword rules can block negated or animal-only mentions;
+   administrators must explicitly narrow/remove rules to change that behavior.
 4. The gateway builds `policy.security_labels`, a metadata-only FHIR Basic
    resource. It accompanies analyze, simulate, generate and chat decisions.
    Its narrative is constructed only from validated enum labels, never note text;

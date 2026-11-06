@@ -2,8 +2,10 @@
 
 Set `PHI_DETECTOR=local_llm` in the shared local-model environment on EC2.
 The gateway, warmup, and periodic monitor use this same setting. Existing
-installations without the setting retain the legacy Presidio path; rollback
-requires explicitly selecting `presidio` and restarting the services.
+installations without the setting now fail startup. Rollback requires explicitly
+selecting `presidio` and restarting the services. Empty, misspelled and whitespace-
+padded values are rejected. Request processing and warmup also reject invalid
+configuration; neither silently selects the legacy path.
 
 For analyze, simulation, and cloud generation, the local model extracts exact
 identifier values, types, and self-reported confidence scores. Python finds
@@ -13,8 +15,8 @@ Presidio runs independently for comparison and does not add or remove masks.
 As of October 31, 2026, Presidio findings and scan failures are reference-only and
 cannot veto forwarding. The local model also returns a structured policy assessment
 and confidentiality/sensitivity labels. See [the HCS/DS4P implementation](HCS_DS4P_IMPLEMENTATION.md).
-Deterministic SSN checks and server safety invariants remain active. Topic regex
-rules are bypassed in local_llm mode. One inference and one daily reservation cover
+Deterministic SSN checks, server safety invariants and configured blocking rules
+remain mandatory in local_llm mode. Presidio remains reference-only. One inference and one daily reservation cover
 extraction and classification together.
 
 The UI shows both lists with confidence percentages. These are not measured

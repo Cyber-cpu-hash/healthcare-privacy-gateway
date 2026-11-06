@@ -85,6 +85,16 @@ class CloudGuardTests(unittest.TestCase):
             store.reserve_generation.assert_called_once()
             cloud.assert_called_once()
 
+    def test_configured_block_skips_cloud_reservation_and_dispatch(self):
+        with ExitStack() as stack:
+            store, request, _, _, cloud = self.setup_call(stack, [], [])
+            result = generate_request(GenerationRequest(text='HIV screen negative.', operation_id=uuid4()), request)
+            self.assertEqual(result.policy_action, 'BLOCK')
+            self.assertEqual(result.policy.model_action, 'ALLOW')
+            self.assertIn('BLOCK_HIV', request.state.audit_policy['configured_rule_ids'])
+            store.reserve_generation.assert_not_called()
+            cloud.assert_not_called()
+
     def test_reference_failure_does_not_block_cloud(self):
         with ExitStack() as stack:
             store, request, _, detector, cloud = self.setup_call(stack, [], [])

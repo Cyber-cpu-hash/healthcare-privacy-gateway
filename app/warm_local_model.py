@@ -5,6 +5,7 @@ import os
 import sys
 
 from app import privacy_advisor as advisor
+from app.detector_config import configured_detector, DetectorConfigurationError
 
 
 def ready():
@@ -27,6 +28,11 @@ def ready():
 
 
 def main(check_only=False):
+    try:
+        detector = configured_detector()
+    except DetectorConfigurationError:
+        print('PHI detector configuration invalid; explicitly set PHI_DETECTOR.')
+        return 1
     enabled = os.environ.get('LOCAL_PRIVACY_ADVISORY_ENABLED', 'false')
     if enabled == 'false':
         print('Local privacy review disabled.')
@@ -35,7 +41,7 @@ def main(check_only=False):
         print('Local privacy review configuration invalid.')
         return 1
     if not check_only:
-        if os.environ.get('PHI_DETECTOR', 'presidio') == 'local_llm':
+        if detector == 'local_llm':
             from app.llm_phi import detect
             try:
                 entities, _ = detect('Synthetic patient Jane Doe. Email jane.doe@example.com.',

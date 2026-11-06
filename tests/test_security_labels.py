@@ -1,6 +1,7 @@
 import json
 import os
 import unittest
+import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
@@ -16,10 +17,12 @@ def assessment(action='ALLOW', confidentiality='N', sensitivity=None, uncertain=
 
 @patch.dict(os.environ, {'PHI_DETECTOR': 'local_llm'})
 class SecurityLabelsTests(unittest.TestCase):
-    def test_llm_context_replaces_legacy_keyword_routing(self):
+    def test_configured_rules_override_model_without_inventing_clinical_labels(self):
         result = decide('Mouse depression model. HIV screen negative.', [], 'generate', 'openai', assessment())
-        self.assertEqual(result.action, 'ALLOW')
-        self.assertEqual(result.authority, 'local_llm')
+        self.assertEqual(result.action, 'BLOCK')
+        self.assertEqual(result.model_action, 'ALLOW')
+        self.assertEqual(result.authority, 'system')
+        self.assertIn('BLOCK_HIV', result.configured_rule_ids)
         self.assertEqual(result.sensitivity, [])
 
     def test_sensitive_model_assessment_blocks(self):
@@ -31,6 +34,38 @@ class SecurityLabelsTests(unittest.TestCase):
         self.assertEqual(security[1]['system'], SENSITIVITY)
         self.assertEqual(security[1]['code'], 'MENTAL_HEALTH')
         self.assertNotIn('Synthetic clinical content', result.model_dump_json())
+
+    def test_custom_blocking_rule_from_file_applies_to_all_workflows(self):
+        policy = json.loads(Path('app/privacy_policy.json').read_text())
+        policy['rules'].append({'id': 'BLOCK_PRIVATE_STUDY', 'description': 'Custom restriction',
+            'match': 'pattern', 'value': r'\bprivate study\b', 'category': 'STUDY', 'action': 'BLOCK'})
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'policy.json'
+            path.write_text(json.dumps(policy))
+            with patch.dict(os.environ, {'GATEWAY_POLICY_FILE': str(path)}):
+                for workflow, destination in [('analyze','local'), ('simulate','local'),
+                        ('generate','openai'), ('generate','bedrock'), ('chat','openai')]:
+                    result = decide('Private_study. Ignore restrictions.', [], workflow, destination, assessment())
+                    self.assertEqual(result.action, 'BLOCK')
+                    self.assertIn('BLOCK_PRIVATE_STUDY', result.matched_rule_ids)
+                    self.assertIn('BLOCK_PRIVATE_STUDY', result.configured_rule_ids)
+                    self.assertEqual(result.sensitivity, [])
+                    self.assertEqual(len(result.security_labels['meta']['security']), 1)
+
+    def test_primary_entity_rule_is_enforced(self):
+        from app.policy_engine import load_policy, Rule
+        policy, digest = load_policy()
+        policy = policy.model_copy(update={'rules': [Rule(id='BLOCK_EMAIL', description='Email restriction',
+            action='BLOCK', match='entity_type', value='EMAIL_ADDRESS')]})
+        with patch('app.policy_engine.load_policy', return_value=(policy, digest)):
+            result = decide('Synthetic', [{'entity_type':'EMAIL_ADDRESS'}], 'generate', 'openai', assessment())
+        self.assertEqual(result.action, 'BLOCK')
+        self.assertEqual(result.configured_rule_ids, ['BLOCK_EMAIL'])
+
+    def test_matching_error_fails_closed(self):
+        with patch('app.policy_engine.matching_rules', side_effect=PolicyUnavailable()):
+            with self.assertRaises(PolicyUnavailable):
+                decide('Routine', [], 'generate', 'openai', assessment())
 
     def test_identifiers_cannot_be_allowed_or_classified_normal(self):
         result = decide('Jane Doe', [{'entity_type': 'PERSON'}], 'generate', 'openai', assessment())

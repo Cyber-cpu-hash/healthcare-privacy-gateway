@@ -1,4 +1,3 @@
-import os
 import asyncio
 from contextlib import asynccontextmanager, suppress
 from fastapi import APIRouter, FastAPI, Request, Security
@@ -37,14 +36,22 @@ from app import llm_phi
 from app.cloud_guard import reference_check as check_cloud_guard
 from app.chat_store import ChatStore
 from app.chat_routes import router as chat_router
+from app.detector_config import configured_detector, DetectorConfigurationError
+from app.pdf_limits import PdfLimiter
+from app.input_guard import suspicious_instructions
 
 
 def detect_for_request(text, request):
-    detector = os.environ.get('PHI_DETECTOR', 'presidio')
+    if suspicious_instructions(text):
+        if request is not None:
+            request.state.audit_action = 'BLOCK'
+        raise GenerationError('PROMPT_INJECTION_BLOCKED', 422)
+    try:
+        detector = configured_detector()
+    except DetectorConfigurationError:
+        raise GenerationError('PHI_DETECTION_UNAVAILABLE', 503) from None
     if detector == 'presidio':
         return detect_phi(text), None
-    if detector != 'local_llm':
-        raise GenerationError('PHI_DETECTION_UNAVAILABLE', 503)
     entities, metadata = llm_phi.detect(text, reserve=lambda: reserve_for_request(request))
     try:
         reference = {'status': 'complete', 'entities': detect_phi(text)}
@@ -63,15 +70,23 @@ def detect_for_request(text, request):
 
 @asynccontextmanager
 async def lifespan(application):
+    configured_detector()  # Abort startup before accepting requests or starting tasks.
+    from app.pdf_extract import validate_environment
+    validate_environment()
     async def cleanup_chats():
         while True:
             await asyncio.sleep(30)
             application.state.chat_store.cleanup()
     cleanup = asyncio.create_task(cleanup_chats())
+    from app.pdf_monitor import monitor
+    pdf_monitor = asyncio.create_task(monitor())
     try:
         yield
     finally:
         cleanup.cancel()
+        pdf_monitor.cancel()
+        with suppress(asyncio.CancelledError):
+            await pdf_monitor
         with suppress(asyncio.CancelledError):
             await cleanup
         application.state.chat_store.clear_all()
@@ -84,6 +99,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 app.state.chat_store = ChatStore()
+app.state.pdf_limiter = PdfLimiter()
 app.state.audit_store = create_audit_store()
 app.state.request_limiter = RequestLimiter.from_environment()
 app.state.audit_read_limiter = RequestLimiter(requests_per_minute=30, max_concurrent=2)
@@ -145,9 +161,11 @@ def model_readiness():
     from app.model_monitor import readiness
     from starlette.responses import JSONResponse
     status = readiness()
+    from app.pdf_monitor import readiness as pdf_readiness
+    pdf_status = pdf_readiness()
     return JSONResponse(
-        {"local_model": status},
-        status_code=200 if status in ('ready', 'disabled') else 503,
+        {"local_model": status, "pdf": pdf_status},
+        status_code=200 if all(value in ('ready', 'disabled') for value in (status, pdf_status)) else 503,
         headers={"Cache-Control": "no-store"},
     )
 

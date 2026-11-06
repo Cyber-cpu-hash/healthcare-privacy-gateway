@@ -1,5 +1,5 @@
 {
-  "version": "demo-2026-10-31.hcs-llm-v1",
+  "version": "demo-2026-10-31.hcs-llm-v2",
   "approved_contexts": [
     "analyze:local",
     "simulate:local",

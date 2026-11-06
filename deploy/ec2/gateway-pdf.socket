@@ -1,0 +1,15 @@
+[Unit]
+Description=Memory-only PDF extraction socket
+
+[Socket]
+ListenStream=/run/gateway-pdf.sock
+Accept=yes
+SocketUser=root
+SocketGroup=healthcare-gateway
+SocketMode=0660
+MaxConnections=1
+Backlog=1
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

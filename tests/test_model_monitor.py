@@ -60,7 +60,7 @@ class MonitorTests(unittest.TestCase):
             monitor.publish('ready')
             response = client.get('/ready')
             self.assertEqual(response.status_code, 200)
-            self.assertEqual(response.json(), {'local_model': 'ready'})
+            self.assertEqual(response.json(), {'local_model': 'ready', 'pdf': 'disabled'})
             self.assertEqual(response.headers['cache-control'], 'no-store')
             self.assertEqual(client.get('/health').json(), {'status': 'running'})
             inference.assert_not_called()

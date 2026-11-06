@@ -22,6 +22,7 @@ class Conversation:
     version: int = 0
     spent_budget: int = 0
     closed: bool = False
+    pdf_used: bool = False
     messages: list = field(default_factory=list)
     mapping: dict = field(default_factory=dict)
     reviews: list = field(default_factory=list)
@@ -102,6 +103,7 @@ class ChatStore:
     def describe(self, session):
         now = self.clock()
         return {'conversation_id': session.id, 'version': session.version,
+                'pdf_used': session.pdf_used,
                 'turns_remaining': MAX_TURNS - session.version,
                 'idle_seconds_remaining': max(0, int(IDLE_SECONDS - (now - session.touched))),
                 'lifetime_seconds_remaining': max(0, int(LIFETIME_SECONDS - (now - session.created)))}

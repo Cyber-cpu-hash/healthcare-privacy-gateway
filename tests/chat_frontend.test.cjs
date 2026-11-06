@@ -104,10 +104,13 @@ test('privacy details render safe text, decision, masked input and validated res
 });
 test('blocked review stays outside approved history and is cleared on reload',async()=>{
   const s=setup();await s.connect();const task=s.send('Blocked note');
-  s.finish({...s.state,status:'blocked',privacy_review:{...reviewFixture,policy:{action:'BLOCK'},guard:{status:'blocked'}}});await task;
+  s.finish({...s.state,status:'blocked',privacy_review:{...reviewFixture,policy:{action:'BLOCK',model_action:'ALLOW',configured_rule_ids:['BLOCK_PRIVATE_STUDY']},guard:{status:'blocked'}}});await task;
   assert.equal(s.el('chat-messages').children.length,0);
   assert.match(allText(s.el('chat-blocked')),/Not sent to cloud/);
   assert.match(allText(s.el('chat-blocked')),/No cloud response/);
+  assert.match(allText(s.el('chat-blocked')),/Configured policy restriction/);
+  assert.match(allText(s.el('chat-blocked')),/BLOCK_PRIVATE_STUDY/);
+  assert.match(allText(s.el('chat-blocked')),/Local model assessment: ALLOW/);
   const sync=s.el('chat-sync').events.click();s.finish(s.state);await sync;
   assert.equal(s.el('chat-blocked').children.length,0);
 });
@@ -116,4 +119,62 @@ test('reload restores privacy details without showing rejected model output',asy
   s.finish({...s.state,version:1,messages:[{role:'user',content:'A note'},{role:'assistant',content:'Insufficient information'}],reviews:[{...reviewFixture,grounding:{status:'rejected_evidence'},validated_model_response:'DO_NOT_DISPLAY'}]});await sync;
   const text=allText(s.el('chat-messages'));
   assert.match(text,/No verified model excerpt/);assert.doesNotMatch(text,/DO_NOT_DISPLAY/);
+});
+
+test('PDF uploads raw bytes without filename; text is reviewed then sent through chat',async()=>{
+  const s=setup();await s.connect();
+  const file={name:'private-name.pdf',size:100};s.el('chat-pdf').files=[file];
+  const upload=s.el('chat-pdf-extract').events.click();
+  const call=s.calls.at(-1);
+  assert.equal(call.url,'/chat/pdf-text');assert.equal(call.options.body,file);
+  assert.equal(call.options.headers['Content-Type'],'application/pdf');
+  assert.equal(call.options.headers['X-Conversation-ID'],s.state.conversation_id);
+  assert.doesNotMatch(JSON.stringify(call.options.headers),/private-name/);
+  s.finish({status:'extracted',text:'<script>bad()</script> Synthetic note.',pages:1,pdf_used:true});await upload;
+  assert.equal(s.el('chat-pdf-preview').hidden,false);
+  assert.equal(s.el('chat-pdf-extract').disabled,true);
+  assert.equal(s.el('chat-messages').children.length,0);
+  const turn=s.send('Summarize this document.');
+  const body=JSON.parse(s.calls.at(-1).options.body);
+  assert.match(body.text,/Document text:\n<script>bad\(\)<\/script> Synthetic note/);
+  assert.equal(s.calls.at(-1).url,'/chat/turn');
+  s.finish({...s.state,status:'complete',pdf_used:true,reply:'Result'});await turn;
+  assert.equal(s.el('chat-pdf-text').value,'');assert.equal(s.el('chat-pdf-preview').hidden,true);
+});
+
+test('PDF size limits and multiple files prevent uploads',async()=>{
+  const s=setup();await s.connect();const before=s.calls.length;
+  for(const files of [[{name:'x.pdf',size:2097153}],[{name:'x.txt',size:1}],
+    [{name:'x.pdf',size:1},{name:'y.pdf',size:1}]]){
+    s.el('chat-pdf').files=files;await s.el('chat-pdf-extract').events.click();
+  }
+  assert.equal(s.calls.length,before);
+});
+
+test('Word uses the shared upload slot and previews text without a PDF page count',async()=>{
+  const s=setup();await s.connect();
+  const file={name:'fictional.DOCX',size:1024};s.el('chat-pdf').files=[file];
+  const upload=s.el('chat-pdf-extract').events.click();
+  const call=s.calls.at(-1);
+  assert.equal(call.options.body,file);
+  assert.equal(call.options.headers['Content-Type'],'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+  s.finish({status:'extracted',text:'Synthetic note',pages:null,pdf_used:true});await upload;
+  assert.match(s.el('chat-pdf-status').textContent,/Word text extracted/);
+  assert.equal(s.el('chat-pdf-text').value,'Synthetic note');
+  assert.equal(s.el('chat-pdf').disabled,true);
+});
+
+test('ending session prevents a late PDF response from repopulating the draft',async()=>{
+  const s=setup();await s.connect();s.el('chat-pdf').files=[{name:'x.pdf',size:100}];
+  const task=s.el('chat-pdf-extract').events.click();s.el('chat-end').events.click();
+  s.finish({status:'extracted',text:'PRIVATE',pages:1});await task;
+  assert.equal(s.el('chat-pdf-text').value,'');assert.equal(s.el('chat-pdf-preview').hidden,true);
+});
+
+test('removing document text prevents it entering the next turn',async()=>{
+  const s=setup();await s.connect();s.el('chat-pdf').files=[{name:'x.pdf',size:100}];
+  const task=s.el('chat-pdf-extract').events.click();s.finish({status:'extracted',text:'PRIVATE',pages:1});await task;
+  s.el('chat-pdf-remove').events.click();const turn=s.send('Routine');
+  assert.equal(JSON.parse(s.calls.at(-1).options.body).text,'Routine');
+  s.finish({...s.state,status:'blocked'});await turn;
 });

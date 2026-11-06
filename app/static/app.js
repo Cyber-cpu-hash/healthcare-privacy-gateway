@@ -242,6 +242,7 @@ function render(data, workflow, elapsed, requestId) {
   let reason;
   if (data.policy_action === 'BLOCK') {
     reason = ruleIds.includes('SYSTEM_CONTEXT_DENIED') ? 'This workflow or destination is not approved by the configured policy.'
+      : data.policy?.configured_rule_ids?.length ? `A mandatory configured rule blocked forwarding: ${data.policy.configured_rule_ids.join(', ')}. Local model assessment: ${data.policy.model_action || 'unavailable'}.`
       : ruleIds.includes('SYSTEM_MASK_WITHOUT_IDENTIFIERS') ? 'The local model requested masking without identifying values to mask.'
       : (ruleIds.includes('BLOCK_SSN') || ruleIds.includes('SYSTEM_BLOCK_SSN')) ? 'A Social Security number matched a blocking rule.'
       : topics.length ? `A blocking rule matched sensitive content: ${topics.join(', ')}.`
