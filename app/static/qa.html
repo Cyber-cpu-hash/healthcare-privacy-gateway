@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Questions and answers · Privacy Gateway</title>
+  <meta name="description" content="Answers about access, synthetic research notes, masking, and cloud workflows in the Privacy Gateway demo.">
+  <link rel="icon" href="/app/favicon.svg"><link rel="stylesheet" href="/app/landing.css"><link rel="stylesheet" href="/app/qa.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to questions</a>
+<header class="nav wrap">
+  <a href="/" class="brand"><span class="mark" aria-hidden="true">+</span>Privacy <strong>Gateway</strong></a>
+  <nav aria-label="Main navigation"><a href="/">Home</a><a href="/app/contact.html">Contact</a><a class="button small" href="/app/">Open workspace ↗</a></nav>
+</header>
+<main id="main" class="wrap qa">
+  <header class="qa-intro">
+    <h1>Questions <em>&amp; answers</em></h1>
+    <p class="intro">A guide to trying the gateway, choosing a workflow, and reading your results.</p>
+  </header>
+  <section class="qa-group">
+    <h2>Getting started</h2>
+    <div>
+      <details open><summary>What should I use for my first test?</summary><p>Choose a synthetic example in the <a href="/app/">research workspace</a>. Start with a fictional name and phone number so you can see exactly what gets masked. Use synthetic or already de-identified material throughout the demo. Automated masking can miss identifiers.</p></details>
+      <details><summary>Where do I get a tester API key?</summary><p><a href="/app/contact.html">Contact the team</a> to ask about demo access. Once you have a key, enter it in the workspace’s API key section. Keep the key out of clinical notes and contact messages.</p></details>
+    </div>
+  </section>
+  <section class="qa-group">
+    <h2>Privacy and masking</h2>
+    <div>
+      <details><summary>Who finds identifiers, and who masks them?</summary><p>The local language model identifies text such as names and phone numbers. The gateway replaces those spans with tokens such as <code>[PERSON_001]</code> and keeps the mapping locally so it can restore the original wording in a response. Microsoft Presidio provides an independent comparison.</p></details>
+      <details><summary>What does a blocked result mean?</summary><p>The local review or a configured rule withheld the request. Check the privacy decision for the reason. A blocked turn stops before cloud generation.</p></details>
+      <details><summary>What can other visitors see in Audit Activity?</summary><p>The public <a href="/app/audit.html">audit feed</a> shows recent activity across testers, including the time, workflow, and outcome. It excludes note text, model responses, and API keys.</p></details>
+    </div>
+  </section>
+  <section class="qa-group">
+    <h2>Using the workflows</h2>
+    <div>
+      <details><summary>Which workflows call a cloud model?</summary><p>Choose <strong>Analyze PHI</strong> to inspect detections or <strong>Simulate round trip</strong> to preview masking and restoration locally. <strong>Cloud summary</strong> and <a href="/app/chat.html">Protected Chat</a> can send requests to the cloud after local review and masking.</p></details>
+      <details><summary>Can I test with a PDF or Word document?</summary><p>In Protected Chat, attach one synthetic PDF with selectable text or a Word document in .docx format. Review the extracted text before sending it. The gateway can decline files with unsupported or unsafe features.</p></details>
+    </div>
+  </section>
+  <aside class="qa-contact"><h2>Have another question?</h2><a class="button" href="/app/contact.html">Contact the team ↗</a></aside>
+</main>
+</body></html>

@@ -107,12 +107,15 @@ class RequestLimitsMiddleware:
     async def __call__(self, scope, receive, send):
         audit_read = scope['type'] == 'http' and scope['method'] == 'GET' and scope['path'].rstrip('/') == '/audit/events'
         pdf_upload = scope['type'] == 'http' and scope['method'] == 'POST' and scope['path'].rstrip('/') == '/chat/pdf-text'
-        if not audit_read and (scope["type"] != "http" or scope["method"] != "POST" or scope["path"].rstrip("/") not in {"/analyze", "/simulate", "/generate", "/auth/verify", '/chat/open', '/chat/state', '/chat/turn', '/chat/close', '/chat/pdf-text'}):
+        contact = scope['type'] == 'http' and scope['method'] == 'POST' and scope['path'].rstrip('/') == '/contact'
+        if not contact and not audit_read and (scope["type"] != "http" or scope["method"] != "POST" or scope["path"].rstrip("/") not in {"/analyze", "/simulate", "/generate", "/auth/verify", '/chat/open', '/chat/state', '/chat/turn', '/chat/close', '/chat/pdf-text'}):
             await self.app(scope, receive, send)
             return
 
         request = Request(scope)
         limiter = scope["app"].state.request_limiter
+        if contact:
+            limiter = scope['app'].state.contact_limiter
         body_limit = MAX_PDF_BYTES if pdf_upload else limiter.max_body_bytes
 
         async def reject(status, detail, retry_after=None):
@@ -146,24 +149,27 @@ class RequestLimitsMiddleware:
                 public_limiter.release()
             return
 
-        api_keys = request.headers.getlist("X-API-Key")
-        api_key = api_keys[0] if len(api_keys) == 1 else None
-        try:
-            if len(api_keys) > 1:
-                raise HTTPException(status_code=401, detail="Missing or invalid API key")
-            request.state.security_tester = verify_api_key(api_key)
-        except HTTPException as exc:
-            request.state.security_failure = "authentication_failed" if exc.status_code == 401 else "authentication_unconfigured"
-            if exc.status_code == 401:
-                # Use the ASGI peer identity; never trust arbitrary forwarded headers here.
-                client = request.client.host if request.client else "unknown"
-                retry_after = limiter.record_auth_failure(client)
-                if retry_after is not None:
-                    request.state.security_failure = "authentication_rate_limited"
-                    await reject(429, "Too many failed authentication attempts", retry_after)
-                    return
-            await reject(exc.status_code, exc.detail)
-            return
+        if contact:
+            client_key = request.client.host if request.client else 'unknown'
+        else:
+            api_keys = request.headers.getlist("X-API-Key")
+            client_key = api_keys[0] if len(api_keys) == 1 else None
+            try:
+                if len(api_keys) > 1:
+                    raise HTTPException(status_code=401, detail="Missing or invalid API key")
+                request.state.security_tester = verify_api_key(client_key)
+            except HTTPException as exc:
+                request.state.security_failure = "authentication_failed" if exc.status_code == 401 else "authentication_unconfigured"
+                if exc.status_code == 401:
+                    # Use the ASGI peer identity; never trust arbitrary forwarded headers here.
+                    client = request.client.host if request.client else "unknown"
+                    retry_after = limiter.record_auth_failure(client)
+                    if retry_after is not None:
+                        request.state.security_failure = "authentication_rate_limited"
+                        await reject(429, "Too many failed authentication attempts", retry_after)
+                        return
+                await reject(exc.status_code, exc.detail)
+                return
 
         if request.headers.get("Content-Encoding", "identity").lower() != "identity":
             await reject(415, "Compressed request bodies are not supported")
@@ -186,7 +192,7 @@ class RequestLimitsMiddleware:
                 await reject(413, "Request body exceeds size limit")
                 return
 
-        denial = limiter.admit(api_key)
+        denial = limiter.admit(client_key)
         if denial:
             status, retry_after = denial
             request.state.security_failure = "rate_limited" if status == 429 else "capacity_exceeded"

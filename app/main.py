@@ -30,6 +30,7 @@ from app.auth import api_key_header
 from app.request_limits import RequestLimiter, RequestLimitsMiddleware
 from app.security_events import SecurityEventsMiddleware
 from app.frontend import frontend
+from app.contact import router as contact_router
 from app.local_review_budget import review_for_request as review_privacy
 from app.local_review_budget import reserve_for_request
 from app import llm_phi
@@ -104,6 +105,7 @@ app.state.audit_store = create_audit_store()
 app.state.request_limiter = RequestLimiter.from_environment()
 app.state.audit_read_limiter = RequestLimiter(requests_per_minute=30, max_concurrent=2)
 app.state.audit_global_limiter = RequestLimiter(requests_per_minute=120, max_concurrent=2)
+app.state.contact_limiter = RequestLimiter(requests_per_minute=3, max_body_bytes=8192, max_concurrent=2)
 app.add_middleware(RequestLimitsMiddleware)
 app.add_middleware(SecurityEventsMiddleware)
 processing = APIRouter(
@@ -338,4 +340,5 @@ def generate_request(request: GenerationRequest, http_request: Request):
 
 app.include_router(processing)
 app.include_router(chat_router)
+app.include_router(contact_router)
 app.mount('/app', frontend, name='frontend')
