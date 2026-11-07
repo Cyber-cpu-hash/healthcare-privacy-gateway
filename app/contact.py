@@ -3,6 +3,7 @@ import os
 import re
 import sqlite3
 from html import unescape
+from typing import Literal
 from urllib.parse import unquote
 
 import boto3
@@ -26,7 +27,8 @@ EMAIL = re.compile(r"[A-Za-z0-9_+%-]+(?:\.[A-Za-z0-9_+%-]+)*@(?:[A-Za-z0-9](?:[A
 class Inquiry(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     email: str = Field(min_length=3, max_length=254)
-    message: str = Field(min_length=1, max_length=250)
+    topic: Literal["Request a tester API key", "Technical issue", "Demo feedback", "General question"] = "General question"
+    message: str = Field(max_length=250)
     confirmation: StrictBool = False
 
 
@@ -81,6 +83,8 @@ def contact(inquiry: Inquiry, request: Request):
         raise HTTPException(503, "The contact form is currently unavailable.")
     if not EMAIL.fullmatch(inquiry.email) or len(inquiry.email.split("@")[0]) > 64:
         raise HTTPException(422, "Please enter a valid email address.")
+    if not inquiry.message and inquiry.topic != "Request a tester API key":
+        raise HTTPException(422, "Please enter a brief message.")
     try:
         if contains_code_or_link(inquiry.message):
             raise HTTPException(422, "Please describe the issue in words and remove code, commands, or links.")
@@ -88,7 +92,7 @@ def contact(inquiry: Inquiry, request: Request):
         raise HTTPException(422, "Please use plain text without hidden characters.") from None
     email_id, source_id = reserve(inquiry.email, request.client.host if request.client else "unknown")
     try:
-        sensitive = sensitive_message(inquiry.message)
+        sensitive = bool(inquiry.message) and sensitive_message(inquiry.message)
     except ValueError:
         raise HTTPException(422, "Please use plain text without hidden characters.") from None
     except Exception:
@@ -98,8 +102,8 @@ def contact(inquiry: Inquiry, request: Request):
     try:
         client = boto3.client("sesv2", region_name="us-west-2", config=Config(
             connect_timeout=4, read_timeout=6, retries={"total_max_attempts": 1}))
-        send(client, inbox, "Clinical Privacy Gateway inquiry",
-             f"Contact email (provided by visitor): {inquiry.email}\n\n{inquiry.message}")
+        send(client, inbox, f"Clinical Privacy Gateway: {inquiry.topic}",
+             f"Topic: {inquiry.topic}\nContact email (provided by visitor): {inquiry.email}\n\n{inquiry.message}".rstrip())
     except (BotoCoreError, ClientError):
         raise HTTPException(503, "We could not confirm that your inquiry was sent.") from None
 

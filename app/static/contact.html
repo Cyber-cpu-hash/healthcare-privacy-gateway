@@ -14,7 +14,15 @@
   <form id="contact-form" method="post">
     <label for="email">Your email</label>
     <input id="email" type="email" autocomplete="email" maxlength="254" required>
-    <label for="message">Brief message</label>
+    <label for="topic">Topic</label>
+    <select id="topic" required>
+      <option value="" selected disabled>Choose a topic</option>
+      <option>Request a tester API key</option>
+      <option>Technical issue</option>
+      <option>Demo feedback</option>
+      <option>General question</option>
+    </select>
+    <label for="message" id="message-label">Brief message</label>
     <textarea id="message" maxlength="250" required rows="4" aria-describedby="privacy-note count"></textarea>
     <small id="privacy-note">What would you like to ask or share? Please leave out patient details, API keys, code, and links.</small>
     <small id="count">0 / 250 characters</small>

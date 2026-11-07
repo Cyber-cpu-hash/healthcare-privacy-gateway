@@ -55,6 +55,17 @@ class ContactTests(unittest.TestCase):
         self.ses.send_email.side_effect = [None, EndpointConnectionError(endpoint_url="test")]
         self.assertEqual(self.post(confirmation=True).json(), {"sent": True, "confirmation": "unconfirmed"})
 
+    def test_topic_only_access_request_and_topic_validation(self):
+        self.assertEqual(self.post(topic="Custom subject").status_code, 422)
+        self.assertEqual(self.post(topic="Demo feedback", message="").status_code, 422)
+        self.assertEqual(self.post(topic="Request a tester API key", message="").json(), {"sent": True})
+        subject = self.ses.send_email.call_args.kwargs["Content"]["Simple"]["Subject"]["Data"]
+        self.assertIn("Request a tester API key", subject)
+
+    def test_access_topic_still_screens_supplied_message(self):
+        self.assertEqual(self.post(topic="Request a tester API key", message="MRN 123456").status_code, 422)
+        self.ses.send_email.assert_not_called()
+
     def test_same_source_changing_address_can_still_send_inquiry(self):
         self.assertEqual(self.post(confirmation=True).json()["confirmation"], "sent")
         result = self.post(email="another@example.org", confirmation=True)

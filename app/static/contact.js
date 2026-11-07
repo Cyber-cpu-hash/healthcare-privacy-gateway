@@ -3,6 +3,13 @@ const form = document.querySelector("#contact-form");
 const statusText = document.querySelector("#status");
 const submit = form.querySelector("button");
 const messageBox = document.querySelector("#message");
+const topicBox = document.querySelector("#topic");
+function updateTopic() {
+  messageBox.required = topicBox.value !== "Request a tester API key";
+  document.querySelector("#message-label").textContent = messageBox.required ? "Brief message" : "Brief message (optional)";
+}
+topicBox.addEventListener("change", updateTopic);
+updateTopic();
 function updateCount() {
   document.querySelector("#count").textContent = messageBox.value.length + " / 250 characters";
 }
@@ -13,7 +20,7 @@ form.addEventListener("submit", async (event) => {
   const email = document.querySelector("#email").value.trim();
   const confirmation = document.querySelector("#confirmation").checked;
   const message = document.querySelector("#message").value.trim();
-  if (!message) {
+  if (!message && messageBox.required) {
     statusText.textContent = "Please enter a message.";
     return;
   }
@@ -22,7 +29,7 @@ form.addEventListener("submit", async (event) => {
   try {
     const response = await fetch("/contact", {
       method: "POST", headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({email, message, confirmation})
+      body: JSON.stringify({email, topic: topicBox.value, message, confirmation})
     });
     const data = await response.json();
     if (!response.ok || data.sent !== true) {
@@ -30,6 +37,7 @@ form.addEventListener("submit", async (event) => {
       return;
     }
     form.reset();
+    updateTopic();
     updateCount();
     statusText.textContent = "Your inquiry was sent.";
     if (data.confirmation === "sent") statusText.textContent += " Your confirmation is on its way.";
