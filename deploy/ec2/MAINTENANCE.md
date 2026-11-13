@@ -35,7 +35,7 @@ sudo ss -ltnp
 sudo /snap/bin/certbot renew --dry-run --run-deploy-hooks --no-random-sleep-on-renew
 ```
 
-Check health over HTTPS after startup; systemd's `active` alone does not mean the
+Check `/health` over HTTPS after startup; systemd's `active` alone does not mean the
 application has finished starting. Review [security logs](SECURITY-LOGGING.md),
 especially repeated auth failures, 429/503 responses, and processing failures.
 Keep ports 8000, 8080 and 5432 closed in every attached EC2 security group; limit

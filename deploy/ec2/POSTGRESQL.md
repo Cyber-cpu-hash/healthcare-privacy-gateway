@@ -90,7 +90,7 @@ No clinical text, prompts, responses, key values, token mappings, or project val
 are stored. Entity-type counts and policy decisions are metadata. Requests rejected
 by Nginx, authentication, request-size or quota middleware stay in security logs;
 they do not create database audit rows. A database write failure returns 503. The
-root health endpoint reports configuration and is not a database-readiness check.
+`/health` endpoint reports application liveness and is not a database-readiness check.
 
 ## Backups and restoration
 

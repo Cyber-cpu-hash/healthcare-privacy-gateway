@@ -85,7 +85,7 @@ class APIKeyTests(unittest.TestCase):
         self.assertEqual(response.status_code, 401)
 
     def test_health_and_docs_are_public_and_schema_declares_auth(self):
-        self.assertEqual(self.client.get("/").status_code, 200)
+        self.assertEqual(self.client.get("/health").status_code, 200)
         self.assertEqual(self.client.get("/docs").status_code, 200)
         schema = self.client.get("/openapi.json").json()
         self.assertEqual(schema["components"]["securitySchemes"]["APIKeyHeader"]["name"], "X-API-Key")

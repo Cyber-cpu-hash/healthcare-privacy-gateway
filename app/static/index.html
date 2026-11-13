@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Research Workspace · Privacy Gateway</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <a class="brand" href="/" aria-label="Privacy Gateway home"><span class="brand-mark">+</span><span>Privacy<br><strong>Gateway</strong></span></a>
+    <div class="sidebar-label">RESEARCH TOOLS</div>
+    <div class="nav-current"><span aria-hidden="true">▦</span> Research workspace</div>
+    <a class="nav-link" href="/docs" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">↗</span> API documentation</a>
+    <div class="sidebar-bottom"><span class="small-dot"></span> Prototype environment<p>Built for synthetic and<br>de-identified data.</p><span class="version">GATEWAY / 0.2</span></div>
+  </aside>
+  <div class="shell">
+    <header class="topbar"><span>Workspace <span class="slash">/</span> <strong>Clinical research</strong></span><span id="service-status" class="service-status">Checking service…</span></header>
+    <main>
+      <div class="page-heading"><div><p class="eyebrow">PRIVATE BY DESIGN</p><h1>Research workspace</h1><p class="subtitle">Inspect sensitive data. Test masking. Trace the result.</p></div><span class="demo-badge">DEMO WORKSPACE</span></div>
+      <div class="notice"><span class="notice-icon" aria-hidden="true">i</span><div><strong>Use synthetic or already de-identified notes only.</strong><p>This demo processes input on AWS. It does not establish a hospital-local privacy boundary.</p></div></div>
+      <section class="connection-card" aria-labelledby="connection-title">
+        <div class="connection-intro"><span class="step-number">01</span><div><h2 id="connection-title">Tester access</h2><p>Your key stays in this page and is sent only to this gateway.</p></div></div>
+        <div class="key-control"><label for="api-key">API key</label><div class="key-row"><input id="api-key" type="password" placeholder="Paste your tester API key" maxlength="128" autocomplete="off" spellcheck="false" autocapitalize="off" aria-describedby="key-help"><button id="toggle-key" type="button" class="quiet-button" aria-pressed="false">Show</button><button id="clear-key" type="button" class="quiet-button">Clear</button></div><span id="key-help" class="field-hint">Not saved to browser storage. Cleared after 5 minutes idle or when you leave. Show hides after 10 seconds.</span><button id="end-session" type="button" class="quiet-button">End session</button><p id="session-status" class="field-hint" role="status">End session clears your key, notes, and results. It does not revoke your tester key.</p></div>
+      </section>
+      <div class="workspace-grid">
+        <section class="panel input-panel" aria-labelledby="input-title">
+          <div class="panel-heading"><div class="title-group"><span class="step-number">02</span><h2 id="input-title">Prepare your request</h2></div><span class="panel-tag">INPUT</span></div>
+          <form id="request-form" novalidate>
+            <fieldset class="mode-fieldset"><legend>Choose a workflow</legend><div class="mode-switch"><label><input type="radio" name="mode" value="analyze" checked><span>Analyze PHI</span></label><label><input type="radio" name="mode" value="simulate"><span>Simulate round trip</span></label></div></fieldset>
+            <p id="mode-help" class="mode-help">Detect identifiers and inspect the masked note.</p>
+            <label for="project">Research project <span class="optional">optional</span></label><input id="project" placeholder="e.g. study-2026-01" maxlength="64" autocomplete="off" spellcheck="false" aria-describedby="project-help"><p id="project-help" class="field-hint">Letters, numbers, hyphens, and underscores. Currently a request label only.</p>
+            <div class="label-row"><label for="note">Clinical note</label><button id="load-sample" type="button" class="text-button">Load synthetic example ↗</button></div>
+            <textarea maxlength="40000" id="note" rows="10" placeholder="Enter a synthetic clinical note to explore PHI detection…" autocomplete="off" spellcheck="false" aria-describedby="note-count"></textarea>
+            <div class="input-footer"><span>Plain text · Unicode supported</span><span id="note-count">0 / 20,000</span></div>
+            <div id="simulation-options" hidden><label for="simulated-response">Simulated model response <span class="optional">optional</span></label><textarea maxlength="40000" id="simulated-response" rows="3" placeholder="Use tokens such as [PERSON_001]. Leave blank to echo the masked note." autocomplete="off" spellcheck="false"></textarea><p class="field-hint">Local simulation only. No request is sent to a cloud LLM.</p></div>
+            <div id="error" class="error-box" role="alert" hidden></div>
+            <div class="form-actions"><button id="submit" type="submit" class="primary-button">Analyze note <span aria-hidden="true">→</span></button><button id="reset" type="button" class="quiet-button">Reset note</button></div>
+            <p class="limits-note">10 requests/minute per key · 100 KiB request limit</p>
+          </form>
+        </section>
+        <section class="panel results-panel" aria-labelledby="results-title">
+          <div class="panel-heading"><div class="title-group"><span class="step-number">03</span><h2 id="results-title">Review the result</h2></div><span class="panel-tag">OUTPUT</span></div>
+          <div id="empty-state" class="empty-state"><div class="document-icon" aria-hidden="true">≡<span>✓</span></div><h3>A clearer view of your data</h3><p>Submit a note to see what was detected,<br>how it was masked, and the policy decision.</p><div class="empty-steps"><span>Detect</span><i>→</i><span>Mask</span><i>→</i><span>Review</span></div></div>
+          <div id="result-content" hidden><div class="result-summary"><span id="policy" class="policy-badge"></span><span id="elapsed" class="result-time"></span></div><p id="policy-help" class="result-help"></p><div id="result-sections"></div><details class="raw-result"><summary>Response details</summary><pre id="raw-json"></pre></details><div class="request-reference"><span>REQUEST ID</span><code id="request-id"></code></div></div>
+          <div id="result-status" class="sr-only" role="status" aria-live="polite"></div>
+        </section>
+      </div>
+      <footer class="page-footer"><span>Clinical research privacy gateway</span><span>Detection can miss identifiers. Review every result.</span></footer>
+    </main>
+  </div>
+</body>
+</html>

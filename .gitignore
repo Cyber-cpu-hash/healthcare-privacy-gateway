@@ -65,6 +65,14 @@ node_modules/
 *.dump
 *.sql.gz
 
+.idea
+app/__*
+test/__*
+__pycache__/
+*.pyc
+
+# Python virtual environment
+.venv/
 # Editor and notebook workspace state
 .idea/
 .vscode/

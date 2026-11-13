@@ -2,6 +2,19 @@
 
 Local prototype for synthetic or already de-identified clinical notes.
 
+Open `/app/` on your gateway to use the research workspace. The UI supports PHI
+analysis and local round-trip simulation with a tester API key. It is served by
+FastAPI with no separate frontend server, build step, external assets, or analytics.
+Keys and notes stay in page memory, never browser storage; leaving/reloading clears
+them. End session or five minutes of inactivity clears the key, inputs, and results;
+late responses cannot repopulate a cleared session. Browser cleanup does not revoke
+the tester key or undo a request already received by the server. Revealed keys hide
+after ten seconds or when the window loses focus. Notes and simulated responses
+are capped at 20,000 Unicode characters; oversized pastes are rejected.
+Run browser-logic regression tests with `node tests/frontend_security.test.cjs`.
+All result strings are rendered as text, not HTML. A restrictive Content
+Security Policy permits only same-origin assets and API calls. The root `/` serves the landing page; `/health` returns minimal liveness JSON; `/docs` remains the API documentation.
+
 For AWS EC2 deployment, see [the Ubuntu EC2 setup](deploy/ec2/README.md).
 
 Security events are logged separately from optional PostgreSQL auditing; see
@@ -94,7 +107,7 @@ The deployed EC2 instance now has **PostgreSQL audit logging enabled**; see
 [database operation and querying](deploy/ec2/POSTGRESQL.md).
 For local development, audit logging remains **disabled by default**. Both processing
 endpoints run without a database and no audit records are saved in that mode.
-`GET /` reports `audit_logging: "disabled"` or `"enabled"` (configuration, not DB health).
+`GET /health` returns `{"status":"running"}`. It is a liveness check, not a database-readiness check.
 To enable PostgreSQL logging later, configure the database below, set
 `AUDIT_LOGGING_ENABLED=true` in the process environment, and restart the app.
 To explicitly disable it, set `AUDIT_LOGGING_ENABLED=false` and restart.
@@ -173,6 +186,28 @@ numbers can repeat across requests; restoration always uses the current
 request's mapping. Clearing references is lifecycle cleanup, not secure memory
 erasure. Restored responses contain the original synthetic identifiers and
 are intended for the local caller only.
+
+## Local Policy LLM (optional, off by default)
+
+`app/policy_llm.py` asks a local model (Ollama, default `qwen3:8b`) to suggest
+ALLOW, MASK, or BLOCK for each note. The rules decision is the floor: the final
+action is the stricter of the two, so the model can escalate but never loosen.
+When enabled, any error, timeout, or malformed reply fails closed to BLOCK.
+Only loopback addresses are accepted and system proxies are bypassed, so note
+text never leaves the machine. Nothing from the model is logged.
+
+Install [Ollama](https://ollama.com/download), then:
+
+```powershell
+ollama pull qwen3:8b
+.venv/Scripts/python.exe -B scripts/try_policy_llm.py   # practice run, synthetic notes
+$env:POLICY_LLM_ENABLED = '1'                            # turn it on for the gateway
+```
+
+Optional settings: `OLLAMA_URL` (default `http://127.0.0.1:11434`),
+`POLICY_LLM_MODEL`, `POLICY_LLM_TIMEOUT` (seconds, default 60). `/analyze`
+responses add `llm_action`, `llm_categories`, and `llm_reason` when enabled.
+Unit tests mock the model and need no Ollama install.
 
 ## Tests
 
@@ -288,7 +323,7 @@ Failure of the initial write prevents processing. Failure of the final write
 suppresses the result; a previously committed start event remains for review.
 A process crash or cancellation can also leave a start event without an outcome.
 When the database cannot accept any writes, that failure cannot itself be
-recorded there. `GET /` remains a liveness check, not database readiness.
+recorded there. `GET /health` remains a liveness check, not database readiness.
 
 Inspect recent metadata with an authorized database account:
 
