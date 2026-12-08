@@ -3,7 +3,6 @@ Test Case Catalog -- maps every synthetic note in sample_notes.py to its
 expected gateway decision, for use by the regression suite and by anyone
 wiring these notes into the real Presidio/NER + policy pipeline.
 
-Author: Sophia Sun (Product Owner)
 
 Fields per entry:
   id                : short catalog ID (M-xx / P-xx / A-xx)
