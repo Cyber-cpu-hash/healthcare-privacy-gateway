@@ -1,8 +1,7 @@
 """
 Sample Synthetic Clinical Notes for Gateway Verification.
 
-These notes are synthetic edge cases curated by Sophia Sun (Product Owner)
-to evaluate NER precision, HL7 HCS sensitivity classification, and fail-closed
+These notes are synthetic edge cases to evaluate NER precision, HL7 HCS sensitivity classification, and fail-closed
 regulatory compliance rules without exposing real PHI.
 
 Organized into three domains:
