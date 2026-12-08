@@ -1,7 +1,6 @@
 """
 Clinical Edge Case Regression Test Suite (Expanded, 100 cases).
 
-Author: Sophia Sun (Product Owner)
 Scope:
 - Extends the original 3-case regression suite to 100 synthetic cases
   across medical, psychiatric/behavioral, and animal/pre-clinical domains.
