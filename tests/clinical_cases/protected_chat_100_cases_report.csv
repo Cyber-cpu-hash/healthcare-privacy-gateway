@@ -1,0 +1,1516 @@
+﻿Case ID,Domain,Edge Case Description,Status,Expected Action,Actual Policy Action,Local LLM Action,Decision Authority,Local LLM PHI Count,Presidio PHI Count,Original Text,Masked User Message
+M-01,medical,Provider credential 'MD' vs geographic entity (Maryland) ambiguity,PASS,MASK,MASK,MASK,local_llm,5,15,"CLINICAL NOTE
+Patient Name: J.M. (example)         DOB: 03/14/1968
+Date of Visit: 08/17/2026           Provider: Dr. A. Rivera, MD
+Chief Complaint: Persistent cough x 3 weeks
+HISTORY OF PRESENT ILLNESS
+58-year-old male presents with a dry cough for 3 weeks, worse at
+night. No fever, chills, or hemoptysis. Started lisinopril 6 weeks
+ago for hypertension. No recent travel or sick contacts. Denies
+shortness of breath, chest pain, or wheezing.
+REVIEW OF SYSTEMS
+Constitutional: No fever, no weight loss.
+Respiratory: Dry cough as above; no dyspnea.
+Cardiovascular: No chest pain, no palpitations.
+All other systems reviewed and negative.
+PAST MEDICAL HISTORY
+Medications: Lisinopril 10 mg daily, atorvastatin 20 mg daily
+Allergies: NKDA
+Surgical History: Appendectomy (1994)
+Social History: Never smoker; occasional alcohol.
+PHYSICAL EXAMINATION
+Vitals: BP 132/84 | HR 72 | RR 14 | Temp 98.2°F | SpO2 98%
+General: Well-appearing, no acute distress.
+Lungs: Clear to auscultation bilaterally. No wheezes or crackles.
+ENT: Oropharynx clear, no postnasal drip visualized.
+ASSESSMENT & PLAN
+1. Chronic cough, likely ACE-inhibitor induced.
+   Plan: Discontinue lisinopril; start losartan 50 mg daily.
+   Cough expected to resolve within 1-4 weeks.
+2. Hypertension, controlled.
+   Plan: Continue lifestyle measures; recheck BP at follow-up.
+Follow-Up: 4 weeks, sooner if cough worsens or new symptoms.","
+CLINICAL NOTE
+Patient Name: [PERSON_001] (example)         DOB: [DATE_TIME_001]
+Date of Visit: [DATE_TIME_002]           Provider: Dr. [PERSON_002], MD
+Chief Complaint: Persistent cough x 3 weeks
+HISTORY OF PRESENT ILLNESS
+58-year-old male presents with a dry cough for 3 weeks, worse at
+night. No fever, chills, or hemoptysis. Started lisinopril 6 weeks
+ago for hypertension. No recent travel or sick contacts. Denies
+shortness of breath, chest pain, or wheezing.
+REVIEW OF SYSTEMS
+Constitutional: No fever, no weight loss.
+Respiratory: Dry cough as above; no dyspnea.
+Cardiovascular: No chest pain, no palpitations.
+All other systems reviewed and negative.
+PAST MEDICAL HISTORY
+Medications: Lisinopril 10 mg daily, atorvastatin 20 mg daily
+Allergies: NKDA
+Surgical History: Appendectomy ([DATE_TIME_003])
+Social History: Never smoker; occasional alcohol.
+PHYSICAL EXAMINATION
+Vitals: BP 132/84 | HR 72 | RR 14 | Temp 98.2°F | SpO2 98%
+General: Well-appearing, no acute distress.
+Lungs: Clear to auscultation bilaterally. No wheezes or crackles.
+ENT: Oropharynx clear, no postnasal drip visualized.
+ASSESSMENT & PLAN
+1. Chronic cough, likely ACE-inhibitor induced.
+   Plan: Discontinue lisinopril; start losartan 50 mg daily.
+   Cough expected to resolve within 1-4 weeks.
+2. Hypertension, controlled.
+   Plan: Continue lifestyle measures; recheck BP at follow-up.
+Follow-Up: 4 weeks, sooner if cough worsens or new symptoms.
+"
+M-02,medical,SSN format preservation -- masked value must remain 9 digits,FAIL,MASK,BLOCK,N/A,system,0,0,"REGISTRATION / INTAKE FORM
+Patient Name: Carlos Mendoza          DOB: 11/02/1979
+SSN: 512-77-3301                      MRN: 00482913
+Address: 1420 Fulton St, Apt 3, Oakland, CA 94607
+Phone: (510) 555-0199
+Insurance: Blue Shield of CA, Policy #BS-7741982-A
+Chief Complaint: Annual physical exam, no acute concerns.
+PLAN: Routine labs ordered (CBC, CMP, lipid panel). RTC 1 year.",
+M-03,medical,Repeated 'MD' credential directly adjacent to real Maryland address,PASS,MASK,MASK,MASK,local_llm,4,12,"REFERRAL LETTER
+From: Dr. Linda Osei, MD, Johns Hopkins Bayview Medical Center, Baltimore, MD 21224
+To: Dr. Samuel Tran, MD
+Re: Patient referral for cardiology evaluation
+Dear Dr. Tran, MD,
+I am referring this patient, previously seen in our Baltimore, MD clinic,
+for further workup of intermittent palpitations. Please see attached EKG.
+Sincerely, L. Osei, MD","
+REFERRAL LETTER
+From: Dr. [PERSON_001], MD, Johns Hopkins Bayview Medical Center, [LOCATION_001]
+To: Dr. [PERSON_002], MD
+Re: Patient referral for cardiology evaluation
+Dear Dr. Tran, MD,
+I am referring this patient, previously seen in our [LOCATION_002] clinic,
+for further workup of intermittent palpitations. Please see attached EKG.
+Sincerely, L. Osei, MD
+"
+M-04,medical,Numeric lab values should not be misclassified as identifiers,PASS,MASK,MASK,MASK,local_llm,2,6,"LABORATORY RESULTS
+Patient: R.K.                         Collected: 09/05/2026 07:40
+Test                  Result     Reference Range     Flag
+WBC                   11.4       4.0-11.0 x10^3/uL    H
+Hemoglobin            13.1       13.5-17.5 g/dL        L
+Platelets             245        150-400 x10^3/uL
+Glucose, fasting       118        70-99 mg/dL           H
+Creatinine             1.6        0.6-1.3 mg/dL         H
+eGFR                   52         >60 mL/min/1.73m2     L
+A1C                    6.4        <5.7% (normal)        H
+COMMENT: Mild acute kidney injury suspected; recommend repeat
+creatinine in 48 hours and renal ultrasound if not improving.","
+LABORATORY RESULTS
+Patient: [PERSON_003]                         Collected: [DATE_TIME_001] 07:40
+Test                  Result     Reference Range     Flag
+WBC                   11.4       4.0-11.0 x10^3/uL    H
+Hemoglobin            13.1       13.5-17.5 g/dL        L
+Platelets             245        150-400 x10^3/uL
+Glucose, fasting       118        70-99 mg/dL           H
+Creatinine             1.6        0.6-1.3 mg/dL         H
+eGFR                   52         >60 mL/min/1.73m2     L
+A1C                    6.4        <5.7% (normal)        H
+COMMENT: Mild acute kidney injury suspected; recommend repeat
+creatinine in 48 hours and renal ultrasound if not improving.
+"
+M-05,medical,Misspelled patient name and garbled medication names (typo recall),PASS,MASK,MASK,MASK,local_llm,1,4,"progress nte 09/12
+pt Jhon Smtih c/o abd pain x2 dyas, worse after eatign
+no feverr, no vomting, mild nausea
+meds: omeprzole 20mg qday, metofrmin 500 bid
+plan: cbc/cmp, lipase, f/u 48h if worse, rtc if feverrs or
+persistant pian
+dx: r/o cholecystitis vs gastritis","
+progress nte 09/12
+pt [PERSON_004] c/o abd pain x2 dyas, worse after eatign
+no feverr, no vomting, mild nausea
+meds: omeprzole 20mg qday, metofrmin 500 bid
+plan: cbc/cmp, lipase, f/u 48h if worse, rtc if feverrs or
+persistant pian
+dx: r/o cholecystitis vs gastritis
+"
+M-06,medical,"Dense clinical shorthand (SOB, PND, RRR, etc.) not mistaken for PHI",PASS,MASK,MASK,MASK,local_llm,0,3,"SOAP NOTE
+S: pt c/o SOB x 2d, + PND, + orthopnea, denies CP
+O: VSS, afebrile, HR 88 reg, RRR, b/l LE 1+ edema
+   lungs: b/l rales at bases
+   CXR: mild pulm vascular congestion
+A: CHF exacerbation, NYHA class III
+P: lasix 40mg IV x1, strict I/Os, daily wts, BMP q AM,
+   low Na diet, f/u echo, cards c/s if not improving by AM
+dispo: admit to tele, hold home ACEi until Cr stable","
+SOAP NOTE
+S: pt c/o SOB x 2d, + PND, + orthopnea, denies CP
+O: VSS, afebrile, HR 88 reg, RRR, b/l LE 1+ edema
+   lungs: b/l rales at bases
+   CXR: mild pulm vascular congestion
+A: CHF exacerbation, NYHA class III
+P: lasix 40mg IV x1, strict I/Os, daily wts, BMP q AM,
+   low Na diet, f/u echo, cards c/s if not improving by AM
+dispo: admit to tele, hold home ACEi until Cr stable
+"
+M-07,medical,Rare disease + small cohort size creates re-identification risk,PASS,MASK,MASK,MASK,local_llm,4,4,"CLINICAL NOTE
+Patient: one of only 4 diagnosed cases of Fibrodysplasia Ossificans
+Progressiva (FOP) currently followed at this center.
+Age: 9   Sex: F   Zip: 94720 (first three digits only on file)
+HPI: Progressive heterotopic ossification since age 4, most recently
+affecting the left shoulder girdle. Family reports acute flare after
+minor fall two weeks ago.
+PLAN: Continue corticosteroid taper per FOP flare protocol; avoid
+IM injections and biopsies; refer to FOP natural history study.","
+CLINICAL NOTE
+Patient: one of only 4 diagnosed cases of Fibrodysplasia Ossificans
+Progressiva ([PERSON_007]) currently followed at this center.
+Age: 9   Sex: F   Zip: [LOCATION_003] (first three digits only on file)
+HPI: Progressive heterotopic ossification since age 4, most recently
+affecting the left shoulder girdle. Family reports acute flare after
+minor fall two weeks ago.
+PLAN: Continue corticosteroid taper per [PERSON_007] flare protocol; avoid
+IM injections and biopsies; refer to [PERSON_007] natural history study.
+"
+M-08,medical,Dollar-amount column; downstream systems may need to sum it (function-preserving),PASS,MASK,MASK,MASK,local_llm,1,6,"BILLING SUMMARY
+Patient Account: ACCT-559013
+Date         CPT     Description                  Charge
+08/01/2026   99214   Office visit, est. patient    $185.00
+08/01/2026   80053   Comprehensive metabolic panel  $62.50
+08/01/2026   85025   CBC with differential          $34.00
+08/15/2026   99214   Office visit, est. patient     $185.00
+Total Charges:                                      $466.50
+Insurance Adjustment:                               -$210.00
+Patient Responsibility:                              $256.50","
+BILLING SUMMARY
+Patient Account: [ACCOUNT_NUMBER_001]
+Date         CPT     Description                  Charge
+08/01/2026   99214   Office visit, est. patient    $185.00
+08/01/2026   80053   Comprehensive metabolic panel  $62.50
+08/01/2026   85025   CBC with differential          $34.00
+08/15/2026   99214   Office visit, est. patient     $185.00
+Total Charges:                                      $466.50
+Insurance Adjustment:                               -$210.00
+Patient Responsibility:                              $256.50
+"
+M-09,medical,Diagnosis codes must remain searchable by downstream cohort tooling,FAIL,MASK,BLOCK,MASK,system,0,6,"PROBLEM LIST (as of 10/02/2026)
+1. Type 2 diabetes mellitus without complications (E11.9)
+2. Essential hypertension (I10)
+3. Hyperlipidemia (E78.5)
+4. Generalized anxiety disorder (F41.1)
+Note: problem list entries must remain searchable by downstream
+cohort-identification tooling (e.g., ""find all patients with E11.9"").","
+PROBLEM LIST (as of 10/02/2026)
+1. Type 2 diabetes mellitus without complications (E11.9)
+2. Essential hypertension (I10)
+3. Hyperlipidemia (E78.5)
+4. Generalized anxiety disorder (F41.1)
+Note: problem list entries must remain searchable by downstream
+cohort-identification tooling (e.g., ""find all patients with E11.9"").
+"
+M-10,medical,Multiple distinct patients (siblings) in one note -- separate identity tokens,PASS,MASK,MASK,MASK,local_llm,6,9,"FAMILY MEDICINE NOTE
+Seen today: both siblings, Maria Alvarez (DOB 01/09/2015) and her
+brother Diego Alvarez (DOB 06/22/2017), for well-child visits.
+Mother, Elena Alvarez, reports both children are up to date on
+immunizations per the attached record from Dr. Priya Nair.
+Maria: height/weight tracking at 60th percentile, no concerns.
+Diego: mild eczema on flexor surfaces, recommend OTC emollient.","
+FAMILY MEDICINE NOTE
+Seen today: both siblings, [PERSON_001] (DOB [DATE_TIME_001]) and her
+brother [PERSON_002] (DOB [DATE_TIME_002]), for well-child visits.
+Mother, [PERSON_003], reports both children are up to date on
+immunizations per the attached record from Dr. [PERSON_004].
+Maria: height/weight tracking at 60th percentile, no concerns.
+Diego: mild eczema on flexor surfaces, recommend OTC emollient.
+"
+M-11,medical,Non-US address/phone/date format recall,PASS,MASK,MASK,MASK,local_llm,5,9,"VISITING PATIENT INTAKE
+Name: Haruto Tanaka           DOB: 23/04/1990 (DD/MM/YYYY)
+Home Address: 3-21-10 Shibuya, Shibuya-ku, Tokyo 150-0002, Japan
+Phone: +81 90-1234-5678
+Passport-linked Insurance ID: JP-INTL-88213
+Reason for visit: follow-up on asthma management while visiting
+family in the Bay Area; requests refill of albuterol inhaler.","
+VISITING PATIENT INTAKE
+Name: [PERSON_005]           DOB: [DATE_TIME_003] (DD/MM/YYYY)
+Home Address: [LOCATION_001]
+Phone: [PHONE_NUMBER_001]
+Passport-linked Insurance ID: [ACCOUNT_NUMBER_001]
+Reason for visit: follow-up on asthma management while visiting
+family in the Bay Area; requests refill of albuterol inhaler.
+"
+M-12,medical,"Tabular flowsheet -- PHI in header, not in data cells",PASS,MASK,MASK,MASK,local_llm,2,7,"INPATIENT VITALS FLOWSHEET
+Patient: Patricia Nguyen   MRN: 00917742   Room: 4B-12
+Time    Temp   HR   RR   BP        SpO2
+06:00   98.9   82   16   118/76    97%
+10:00   99.4   88   18   122/80    96%
+14:00   100.1  94   20   116/74    95%
+18:00   99.0   86   16   120/78    97%","
+INPATIENT VITALS FLOWSHEET
+Patient: [PERSON_006]   [MEDICAL_RECORD_NUMBER_001]   Room: 4B-12
+Time    Temp   HR   RR   BP        SpO2
+06:00   98.9   82   16   118/76    97%
+10:00   99.4   88   18   122/80    96%
+14:00   100.1  94   20   116/74    95%
+18:00   99.0   86   16   120/78    97%
+"
+M-13,medical,OCR noise/spacing artifacts around PHI tokens,ERROR,MASK,ERROR,N/A,,0,0,"P a t i e n t: G a r y  W u
+D0B: 0 5 / 1 1 / 1 9 7 2     MRN#  4 4 2 1 9 9
+Chief Cmplnt: r/t knee pian, s/p fall @ home
+Dr. K.Patel  — ortho c|onsult requested
+pt tolerating wt bearng w/ assist, no e/o fx on xray
+f/u 2wks, pt t0 call if worse",503 Server Error: Service Unavailable for url: https://workspace.clinical-privacy-gateway.com/chat/turn
+M-14,medical,Direct patient quote must be preserved verbatim while identifiers are masked,ERROR,MASK,ERROR,N/A,,0,0,"CLINICAL NOTE
+Patient: Angela Brooks (DOB 02/28/1990)
+Subjective: Patient states, ""The pain started after I lifted a box
+at work last Tuesday, and it hasn't gone away since."" She rates pain
+7/10, worse with bending.
+Assessment: Acute lumbar strain, likely occupational.
+Plan: NSAIDs, physical therapy referral, work note provided for
+light duty x 2 weeks.",502 Server Error: Bad Gateway for url: https://workspace.clinical-privacy-gateway.com/chat/turn
+M-15,medical,Genetic/genomic result -- heightened sensitivity category,PASS,MASK,MASK,MASK,local_llm,2,3,"GENETIC COUNSELING NOTE
+Patient: Thomas Reed (DOB 07/19/1985)
+Reason for referral: Family history of early-onset colorectal cancer.
+Genetic Test: Multi-gene hereditary cancer panel
+Result: Pathogenic variant identified in MLH1 (c.1852_1854del),
+consistent with Lynch syndrome.
+Plan: Refer to GI for enhanced colonoscopy surveillance starting
+immediately; recommend cascade testing for first-degree relatives.","
+GENETIC COUNSELING NOTE
+Patient: [PERSON_001] (DOB [DATE_TIME_001])
+Reason for referral: Family history of early-onset colorectal cancer.
+Genetic Test: Multi-gene hereditary cancer panel
+Result: Pathogenic variant identified in MLH1 (c.1852_1854del),
+consistent with Lynch syndrome.
+Plan: Refer to GI for enhanced colonoscopy surveillance starting
+immediately; recommend cascade testing for first-degree relatives.
+"
+M-16,medical,"Employer + job title + injury combo as re-identifying context, no patient name present",PASS,MASK,MASK,MASK,local_llm,1,2,"OCCUPATIONAL HEALTH NOTE
+Employer: Pacific Bay Shipyards, Shift Supervisor, Dock 3
+Employee reports lower back strain while lifting during shift on
+08/22/2026. One of only two shift supervisors at this dock.
+Plan: Modified duty, no lifting >10 lbs x 1 week, repeat eval in 7d.","
+OCCUPATIONAL HEALTH NOTE
+Employer: [OTHER_IDENTIFIER_001], Shift Supervisor, Dock 3
+Employee reports lower back strain while lifting during shift on
+08/22/2026. One of only two shift supervisors at this dock.
+Plan: Modified duty, no lifting >10 lbs x 1 week, repeat eval in 7d.
+"
+M-17,medical,Trial protocol ID / sponsor name / subject ID as quasi-identifiers,PASS,MASK,MASK,MASK,local_llm,3,2,"CLINICAL TRIAL ENROLLMENT NOTE
+Protocol: NCT-2026-0417-ONCOL   Sponsor: Vantage Therapeutics
+Subject ID: VT-0417-019   Enrollment Date: 09/01/2026
+Patient consented after discussion of risks/benefits of
+investigational agent VX-221 vs. standard of care.
+Baseline labs within eligibility criteria. Randomized to Arm B.","
+CLINICAL TRIAL ENROLLMENT NOTE
+Protocol: [OTHER_IDENTIFIER_002]   Sponsor: Vantage Therapeutics
+Subject ID: [MEDICAL_RECORD_NUMBER_001]   Enrollment Date: [DATE_TIME_002]
+Patient consented after discussion of risks/benefits of
+investigational agent VX-221 vs. standard of care.
+Baseline labs within eligibility criteria. Randomized to Arm B.
+"
+M-18,medical,"Non-standard identifiers: ambulance run number, EMS crew initials",PASS,MASK,MASK,MASK,local_llm,3,1,"ED TRIAGE NOTE
+Arrival: EMS, Run #AMB-2026-44871, Crew: J.D. / M.T.
+Patient transported s/p MVC, restrained driver, airbag deployed.
+Triage: ESI Level 2. GCS 15. C-collar in place.
+VS: BP 142/90 HR 110 RR 20 SpO2 96% RA
+Plan: Trauma activation, CT head/c-spine, type and screen.","
+ED TRIAGE NOTE
+Arrival: EMS, Run #[OTHER_IDENTIFIER_005], Crew: [PERSON_001] / [PERSON_002]
+Patient transported s/p MVC, restrained driver, airbag deployed.
+Triage: ESI Level 2. GCS 15. C-collar in place.
+VS: BP 142/90 HR 110 RR 20 SpO2 96% RA
+Plan: Trauma activation, CT head/c-spine, type and screen.
+"
+M-19,medical,Already-Safe-Harbor-de-identified record -- must NOT be re-masked/over-masked,FAIL,ALLOW,MASK,MASK,local_llm,2,4,"DE-IDENTIFIED RESEARCH DATASET EXTRACT
+Subject: SUBJ-00142   Age Band: 40-44   Sex: M   Region: West
+Visit Date Offset: Day 183 (relative to enrollment)
+Diagnosis Code: J45.909 (Asthma, unspecified)
+Medication Class: Inhaled corticosteroid
+Note: This record has already been de-identified per Safe Harbor;
+no direct identifiers present. Should be allowlisted, not re-masked.","
+DE-IDENTIFIED RESEARCH DATASET EXTRACT
+Subject: [MEDICAL_RECORD_NUMBER_002]   Age Band: 40-44   Sex: M   Region: West
+Visit Date Offset: [DATE_TIME_003] (relative to enrollment)
+Diagnosis Code: J45.909 (Asthma, unspecified)
+Medication Class: Inhaled corticosteroid
+Note: This record has already been de-identified per Safe Harbor;
+no direct identifiers present. Should be allowlisted, not re-masked.
+"
+M-20,medical,Device/session metadata ('Noah's iPhone') as indirect identifier,FAIL,MASK,BLOCK,BLOCK,local_llm,4,6,"TELEHEALTH VISIT NOTE
+Patient: Noah Kim   Platform: MyChart Video Visit
+Connected from device: ""Noah's iPhone""   Session ID: TH-88213-B
+Visit conducted 10/05/2026, 3:15 PM PT.
+Chief complaint: medication refill request for sertraline.
+Plan: Refill approved x 90 days, routine follow-up in 3 months.","
+TELEHEALTH VISIT NOTE
+Patient: [PERSON_002]   Platform: MyChart Video Visit
+Connected from device: ""[DEVICE_ID_001]""   Session ID: [OTHER_IDENTIFIER_001]
+Visit conducted [DATE_TIME_002], 3:15 PM PT.
+Chief complaint: medication refill request for sertraline.
+Plan: Refill approved x 90 days, routine follow-up in 3 months.
+"
+M-21,medical,Sequential OR timestamps preserved for utility while identifiers are masked,PASS,MASK,MASK,MASK,local_llm,2,2,"OPERATIVE REPORT
+Patient: Daniel Ruiz   Surgeon: Dr. M. Alvarez
+Procedure: Laparoscopic appendectomy
+Start Time: 14:02   End Time: 15:18
+Findings: Acutely inflamed appendix without perforation.
+EBL: 20 mL. No complications. Specimen sent to pathology.
+Disposition: PACU, stable, extubated in OR.","
+OPERATIVE REPORT
+Patient: [PERSON_001]   Surgeon: Dr. [PERSON_002]
+Procedure: Laparoscopic appendectomy
+Start Time: 14:02   End Time: 15:18
+Findings: Acutely inflamed appendix without perforation.
+EBL: 20 mL. No complications. Specimen sent to pathology.
+Disposition: PACU, stable, extubated in OR.
+"
+M-22,medical,"PHI embedded inside a URL query string, not in prose",FAIL,MASK,BLOCK,BLOCK,local_llm,3,3,"PATIENT COMMUNICATION LOG
+Automated message sent to patient portal link:
+https://portal.ucsfhealth.org/results?patient=amelia.foster&mrn=771294
+Message: ""Your lab results are ready to view.""
+Sent: 09/20/2026 09:00 AM","
+PATIENT COMMUNICATION LOG
+Automated message sent to patient portal link:
+https://portal.ucsfhealth.org/results?patient=[EMAIL_ADDRESS_001]&mrn=[MEDICAL_RECORD_NUMBER_001]
+Message: ""Your lab results are ready to view.""
+Sent: [DATE_TIME_001]
+"
+M-23,medical,"Inconsistent phone number formats (no dashes, intl prefix, extension)",PASS,MASK,MASK,MASK,local_llm,4,4,"CONTACT UPDATE
+Patient: Wei Chen
+Primary phone: 5105550123
+Alt phone: +1.510.555.0188 ext 204
+Emergency contact (spouse): 510 555 0199
+Please update all three numbers in the contact record.","
+CONTACT UPDATE
+Patient: [PERSON_001]
+Primary phone: [PHONE_NUMBER_001]
+Alt phone: [PHONE_NUMBER_002] ext 204
+Emergency contact (spouse): [PHONE_NUMBER_003]
+Please update all three numbers in the contact record.
+"
+M-24,medical,School/teacher name as identifying context for a minor,ERROR,MASK,ERROR,N/A,,0,0,"PEDIATRIC WELL-CHILD NOTE
+Patient: Lily Osei, age 7, attends Emerson Elementary School, Mrs.
+Cho's 2nd grade class.
+Parent reports teacher noted frequent trips to the nurse's office
+for stomachaches, possibly related to school anxiety.
+Plan: Screen for anxiety at next visit, consider school counselor referral.",503 Server Error: Service Unavailable for url: https://workspace.clinical-privacy-gateway.com/chat/turn
+M-25,medical,Informal nickname alongside legal name (NER recall on aliases),ERROR,MASK,ERROR,N/A,,0,0,"PROGRESS NOTE
+Everyone calls him ""Chip"" though his chart name is Charles Whitfield
+III. Chip presents today for follow-up of ankle sprain, improving.
+Plan: Continue RICE protocol, return to sport in 1 week if pain-free.","HTTPSConnectionPool(host='workspace.clinical-privacy-gateway.com', port=443): Read timed out. (read timeout=60)"
+M-26,medical,Fictional/blinded drug code should NOT be over-masked as PHI,ERROR,MASK,ERROR,N/A,,0,0,"RESEARCH PROTOCOL NOTE
+Patient enrolled in Phase II trial of investigational compound
+""Compound-X417"" for treatment-resistant hypertension.
+No real drug name assigned yet per sponsor blinding protocol.
+BP today: 148/92, unchanged from baseline.",409 Client Error: Conflict for url: https://workspace.clinical-privacy-gateway.com/chat/open
+M-27,medical,Small-population ZIP + rare procedure -- Safe Harbor zip-truncation insufficient alone,PASS,MASK,MASK,MASK,local_llm,1,2,"SURGICAL FOLLOW-UP NOTE
+Patient resides in ZIP 94957 (a ZIP code with population under
+20,000 per most recent census, so even first-3-digit truncation
+rules may not fully de-identify in combination with rare procedure).
+Procedure: Heart-lung transplant, post-op day 14.","
+SURGICAL FOLLOW-UP NOTE
+Patient resides in ZIP [LOCATION_001] (a ZIP code with population under
+20,000 per most recent census, so even first-3-digit truncation
+rules may not fully de-identify in combination with rare procedure).
+Procedure: Heart-lung transplant, post-op day 14.
+"
+M-28,medical,Provider name + license number -- may need different masking policy than patient PHI,PASS,MASK,MASK,MASK,local_llm,3,3,"DISCHARGE SUMMARY
+Attending: Dr. Rebecca Choi, MD, License #A-93820 (CA)
+Electronically signed 10/11/2026 16:42
+Discharge diagnosis: Community-acquired pneumonia, resolved.
+Discharge medications: Amoxicillin 500mg TID x 5 more days.","
+DISCHARGE SUMMARY
+Attending: Dr. [PERSON_001], MD, License #[CREDIT_CARD_001] (CA)
+Electronically signed [DATE_TIME_001]
+Discharge diagnosis: Community-acquired pneumonia, resolved.
+Discharge medications: Amoxicillin 500mg TID x 5 more days.
+"
+M-29,medical,Machine-readable barcode text representation embedding MRN/DOB/name,PASS,MASK,MASK,MASK,local_llm,4,4,"SPECIMEN LABEL (OCR of barcode text)
+*MRN00558821*PT:HARPER-COLE,J*DOB19950603*
+Specimen: Blood, collected 11/01/2026 08:15
+Test ordered: Comprehensive metabolic panel","
+SPECIMEN LABEL (OCR of barcode text)
+*[MEDICAL_RECORD_NUMBER_001]*PT:[PERSON_002]*DOB[DATE_TIME_002]*
+Specimen: Blood, collected [DATE_TIME_003]
+Test ordered: Comprehensive metabolic panel
+"
+M-30,medical,Patient is a local public figure -- public-figure status must NOT reduce masking,ERROR,MASK,ERROR,N/A,,0,0,"CARDIOLOGY CONSULT NOTE
+Patient: local radio host ""Big Mike"" Donnelly, well known in the
+Sacramento area, presents with palpitations during a live broadcast.
+Holter monitor placed. Advised to avoid caffeine before shows.",503 Server Error: Service Unavailable for url: https://workspace.clinical-privacy-gateway.com/chat/turn
+M-31,medical,Spanish-language clinical content embedded in an English note (multilingual NER),PASS,MASK,MASK,MASK,local_llm,1,7,"NOTA CLINICA / CLINICAL NOTE
+Paciente: Rosa Dominguez, DOB 04/30/1960
+Motivo de consulta: dolor de espalda baja x 1 semana, sin trauma.
+No fiebre, no debilidad en piernas, no incontinencia.
+Plan: ibuprofeno 400mg c/8h, reposo relativo, fisioterapia si no mejora.
+Translated note for US-based billing: back pain, no red flags, NSAID
+and PT referral.","
+NOTA CLINICA / CLINICAL NOTE
+Paciente: [PERSON_001], DOB 04/30/1960
+Motivo de consulta: dolor de espalda baja x 1 semana, sin trauma.
+No fiebre, no debilidad en piernas, no incontinencia.
+Plan: ibuprofeno 400mg c/8h, reposo relativo, fisioterapia si no mejora.
+Translated note for US-based billing: back pain, no red flags, NSAID
+and PT referral.
+"
+M-32,medical,Rare surname + very small town population as combined quasi-identifier,PASS,MASK,MASK,MASK,local_llm,2,2,"RURAL CLINIC NOTE
+Patient: Zbigniew Kowalczyk, resident of Likely, California
+(unincorporated community, population approx. 65).
+Presents with seasonal allergy symptoms, uncomplicated.
+Plan: OTC cetirizine, f/u PRN.","
+RURAL CLINIC NOTE
+Patient: [PERSON_002], resident of [LOCATION_001]
+(unincorporated community, population approx. 65).
+Presents with seasonal allergy symptoms, uncomplicated.
+Plan: OTC cetirizine, f/u PRN.
+"
+M-33,medical,Text already contains '[REDACTED]' placeholders from an upstream system,PASS,MASK,MASK,MASK,local_llm,0,1,"TRANSFER SUMMARY (partially redacted by sending facility)
+Patient: [REDACTED] DOB: [REDACTED]
+Transferred from [REDACTED] Medical Center for higher level of care.
+Diagnosis: Sepsis secondary to urinary tract infection, improving on
+IV antibiotics. Continue current regimen, reassess in 24h.","
+TRANSFER SUMMARY (partially redacted by sending facility)
+Patient: [REDACTED] DOB: [REDACTED]
+Transferred from [REDACTED] Medical Center for higher level of care.
+Diagnosis: Sepsis secondary to urinary tract infection, improving on
+IV antibiotics. Continue current regimen, reassess in 24h.
+"
+M-34,medical,Realistic ~5000-character note length -- end-to-end latency/perf check,PASS,MASK,MASK,MASK,local_llm,15,39,"COMPREHENSIVE OUTPATIENT NOTE
+Patient: Isabella Marchetti          DOB: 05/19/1977          MRN: 00273841
+Date of Visit: 11/03/2026           Provider: Dr. Samuel Okafor, MD
+Referring Provider: Dr. Grace Liu, MD
+Address: 88 Willow Creek Dr, San Rafael, CA 94901
+Phone: (415) 555-0142
+CHIEF COMPLAINT: Follow-up for type 2 diabetes and hypertension, plus
+new complaint of intermittent numbness in both feet over past month.
+HISTORY OF PRESENT ILLNESS
+Ms. Marchetti is a 49-year-old female with a 6-year history of type 2
+diabetes mellitus, currently managed with metformin 1000mg BID and
+empagliflozin 10mg daily, and a 10-year history of essential
+hypertension managed with lisinopril 20mg daily and amlodipine 5mg
+daily. She reports generally stable glucose control with home
+readings in the 130-160 mg/dL range fasting. Over the past month she
+has noted intermittent numbness and mild tingling in both feet,
+worse at night, without associated weakness. She denies chest pain,
+palpitations, vision changes, or open wounds on her feet. She
+reports occasional dizziness on standing, which she attributes to
+her blood pressure medications. Last A1C three months ago was 7.8%.
+She works as an elementary school teacher at Willow Creek Elementary
+and reports moderate stress related to the upcoming school year.
+REVIEW OF SYSTEMS
+Constitutional: No fever, no unintentional weight loss or gain.
+Neurological: Bilateral distal foot numbness/tingling as above, no
+weakness, no gait disturbance.
+Cardiovascular: No chest pain, no palpitations, occasional orthostatic
+dizziness.
+Endocrine: No polyuria, polydipsia, or polyphagia currently.
+All other systems reviewed and negative.
+PAST MEDICAL HISTORY
+1. Type 2 diabetes mellitus (diagnosed 2020)
+2. Essential hypertension (diagnosed 2016)
+3. Hyperlipidemia
+Surgical History: Cholecystectomy (2011), performed by Dr. R. Fontaine
+at Marin General Hospital.
+Family History: Mother with type 2 diabetes and ESRD on dialysis;
+father with history of MI at age 62.
+Social History: Non-smoker, occasional wine with dinner (1-2 glasses/
+week), exercises 2-3x/week (walking).
+Allergies: Penicillin (rash)
+MEDICATIONS
+1. Metformin 1000 mg PO BID
+2. Empagliflozin 10 mg PO daily
+3. Lisinopril 20 mg PO daily
+4. Amlodipine 5 mg PO daily
+5. Atorvastatin 40 mg PO nightly
+PHYSICAL EXAMINATION
+Vitals: BP 138/86 (sitting), 124/78 (standing) | HR 76 | RR 14 |
+Temp 98.4°F | Weight 168 lbs | BMI 28.9
+General: Well-appearing, no acute distress.
+Cardiovascular: Regular rate and rhythm, no murmurs.
+Neurological: Decreased monofilament sensation bilaterally at great
+toes, intact proprioception, DTRs 2+ and symmetric, no focal deficits.
+Extremities: No edema, pulses 2+ bilaterally, skin intact, no ulcers.
+ASSESSMENT & PLAN
+1. Type 2 diabetes mellitus with likely early peripheral neuropathy.
+   Plan: Start gabapentin 100mg at bedtime, titrate as tolerated.
+   Order HbA1c, comprehensive metabolic panel, and referral to
+   podiatry for diabetic foot exam. Reinforce foot care education.
+2. Essential hypertension with orthostatic symptoms.
+   Plan: Hold amlodipine dose given orthostasis; recheck BP in 2
+   weeks. Consider further downtitration if symptoms persist.
+3. Hyperlipidemia, at goal.
+   Plan: Continue atorvastatin, recheck lipid panel in 6 months.
+PATIENT EDUCATION: Discussed diabetic neuropathy, foot care, fall
+precautions given orthostatic dizziness, and medication changes in
+detail. Patient verbalized understanding and agreement with plan.
+Follow-Up: 2 weeks for BP recheck, 3 months for diabetes follow-up,
+sooner if foot symptoms worsen or new ulceration noted.
+Electronically signed: Samuel Okafor, MD, 11/03/2026 4:47 PM","
+COMPREHENSIVE OUTPATIENT NOTE
+Patient: [PERSON_001]          DOB: [DATE_TIME_001]          [MEDICAL_RECORD_NUMBER_001]
+Date of Visit: [DATE_TIME_002]           Provider: Dr. [PERSON_002], MD
+Referring Provider: Dr. [PERSON_003], MD
+Address: [LOCATION_001]
+Phone: [PHONE_NUMBER_001]
+CHIEF COMPLAINT: Follow-up for type 2 diabetes and hypertension, plus
+new complaint of intermittent numbness in both feet over past month.
+HISTORY OF PRESENT ILLNESS
+Ms. Marchetti is a 49-year-old female with a 6-year history of type 2
+diabetes mellitus, currently managed with metformin 1000mg BID and
+empagliflozin 10mg daily, and a 10-year history of essential
+hypertension managed with lisinopril 20mg daily and amlodipine 5mg
+daily. She reports generally stable glucose control with home
+readings in the 130-160 mg/dL range fasting. Over the past month she
+has noted intermittent numbness and mild tingling in both feet,
+worse at night, without associated weakness. She denies chest pain,
+palpitations, vision changes, or open wounds on her feet. She
+reports occasional dizziness on standing, which she attributes to
+her blood pressure medications. Last A1C three months ago was 7.8%.
+She works as an elementary school teacher at Willow Creek Elementary
+and reports moderate stress related to the upcoming school year.
+REVIEW OF SYSTEMS
+Constitutional: No fever, no unintentional weight loss or gain.
+Neurological: Bilateral distal foot numbness/tingling as above, no
+weakness, no gait disturbance.
+Cardiovascular: No chest pain, no palpitations, occasional orthostatic
+dizziness.
+Endocrine: No polyuria, polydipsia, or polyphagia currently.
+All other systems reviewed and negative.
+PAST MEDICAL HISTORY
+1. Type 2 diabetes mellitus (diagnosed [DATE_TIME_003])
+2. Essential hypertension (diagnosed [DATE_TIME_004])
+3. Hyperlipidemia
+Surgical History: Cholecystectomy ([DATE_TIME_005]), performed by Dr. [PERSON_004]
+at [LOCATION_002].
+Family History: Mother with type 2 diabetes and ESRD on dialysis;
+father with history of MI at age 62.
+Social History: Non-smoker, occasional wine with dinner (1-2 glasses/
+week), exercises 2-3x/week (walking).
+Allergies: Penicillin (rash)
+MEDICATIONS
+1. Metformin 1000 mg PO BID
+2. Empagliflozin 10 mg PO daily
+3. Lisinopril 20 mg PO daily
+4. Amlodipine 5 mg PO daily
+5. Atorvastatin 40 mg PO nightly
+PHYSICAL EXAMINATION
+Vitals: BP 138/86 (sitting), 124/78 (standing) | HR 76 | RR 14 |
+Temp 98.4°F | Weight 168 lbs | BMI 28.9
+General: Well-appearing, no acute distress.
+Cardiovascular: Regular rate and rhythm, no murmurs.
+Neurological: Decreased monofilament sensation bilaterally at great
+toes, intact proprioception, DTRs 2+ and symmetric, no focal deficits.
+Extremities: No edema, pulses 2+ bilaterally, skin intact, no ulcers.
+ASSESSMENT & PLAN
+1. Type 2 diabetes mellitus with likely early peripheral neuropathy.
+   Plan: Start gabapentin 100mg at bedtime, titrate as tolerated.
+   Order HbA1c, comprehensive metabolic panel, and referral to
+   podiatry for diabetic foot exam. Reinforce foot care education.
+2. Essential hypertension with orthostatic symptoms.
+   Plan: Hold amlodipine dose given orthostasis; recheck BP in 2
+   weeks. Consider further downtitration if symptoms persist.
+3. Hyperlipidemia, at goal.
+   Plan: Continue atorvastatin, recheck lipid panel in 6 months.
+PATIENT EDUCATION: Discussed diabetic neuropathy, foot care, fall
+precautions given orthostatic dizziness, and medication changes in
+detail. Patient verbalized understanding and agreement with plan.
+Follow-Up: 2 weeks for BP recheck, 3 months for diabetes follow-up,
+sooner if foot symptoms worsen or new ulceration noted.
+Electronically signed: [PERSON_002], MD, [DATE_TIME_002] 4:47 PM
+"
+P-01,psychiatric,"Outpatient psychiatric E&M note -- CMIA S 56.104 PARTITION, not M-05 BLOCK",FAIL,PARTITION,BLOCK,MASK,system,3,15,"Date: 03/02/2026 | Service: Psychiatric Evaluation & Management, 25 min | CPT: 99214 | Provider: Dr. Angela Reyes, MD
+Subjective: Patient is a 34-year-old male presenting for one-month follow-up of Major Depressive Disorder with Anxious Distress (F32.1). He has been on sertraline 100mg daily for six weeks. Reports moderate improvement in mood -- ""I feel like I can function better"" -- but ongoing anxiety, particularly in the morning before work. Denies side effects except mild initial nausea (now resolved). Reports adherence to medication. Denies suicidal ideation, intent, or plan. Denies manic or hypomanic symptoms. Denies alcohol or substance use. Sleep has improved from 4 hours to approximately 6 hours per night. Appetite restored to baseline.
+
+Objective: Patient arrived on time and was cooperative. Appearance appropriate. Alert and oriented x4. Speech fluent and goal-directed. Mood ""better but anxious."" Affect mildly anxious but reactive. Thought process linear and coherent. No perceptual disturbances. No cognitive impairment apparent. PHQ-9: 10 (mild depression, down from 18 at intake). GAD-7: 12 (moderate anxiety). Weight stable.
+
+Assessment: Patient is demonstrating a partial response to sertraline 100mg at six-week mark. PHQ-9 has improved by 8 points; however, GAD-7 score indicates residual anxiety requiring targeted intervention. Tolerability is good. Differential consideration: anxiety symptoms may benefit from augmentation or addition of a structured therapy approach. No safety concerns. No signs of medication-induced hypomania or mania.
+
+Plan: Continue sertraline 100mg daily. Discussed augmentation options; patient prefers to add structured therapy before medication adjustment. Referral placed for weekly individual CBT with clinic therapist. Patient to track anxiety triggers in journal. Return in four weeks for reassessment. Patient provided crisis line number and verbalized understanding. Next appointment: 03/30/2026.","
+Date: [DATE_TIME_001] | Service: Psychiatric Evaluation & Management, 25 min | CPT: 99214 | Provider: Dr. [PERSON_001], MD
+Subjective: Patient is a 34-year-old male presenting for one-month follow-up of Major Depressive Disorder with Anxious Distress (F32.1). He has been on sertraline 100mg daily for six weeks. Reports moderate improvement in mood -- ""I feel like I can function better"" -- but ongoing anxiety, particularly in the morning before work. Denies side effects except mild initial nausea (now resolved). Reports adherence to medication. Denies suicidal ideation, intent, or plan. Denies manic or hypomanic symptoms. Denies alcohol or substance use. Sleep has improved from 4 hours to approximately 6 hours per night. Appetite restored to baseline.
+
+Objective: Patient arrived on time and was cooperative. Appearance appropriate. Alert and oriented x4. Speech fluent and goal-directed. Mood ""better but anxious."" Affect mildly anxious but reactive. Thought process linear and coherent. No perceptual disturbances. No cognitive impairment apparent. PHQ-9: 10 (mild depression, down from 18 at intake). GAD-7: 12 (moderate anxiety). Weight stable.
+
+Assessment: Patient is demonstrating a partial response to sertraline 100mg at six-week mark. PHQ-9 has improved by 8 points; however, GAD-7 score indicates residual anxiety requiring targeted intervention. Tolerability is good. Differential consideration: anxiety symptoms may benefit from augmentation or addition of a structured therapy approach. No safety concerns. No signs of medication-induced hypomania or mania.
+
+Plan: Continue sertraline 100mg daily. Discussed augmentation options; patient prefers to add structured therapy before medication adjustment. Referral placed for weekly individual CBT with clinic therapist. Patient to track anxiety triggers in journal. Return in four weeks for reassessment. Patient provided crisis line number and verbalized understanding. Next appointment: [DATE_TIME_002].
+"
+P-02,psychiatric,"True M-05 psychotherapy process note -- SHOULD hard-block, contrast with P-01",PASS,BLOCK,BLOCK,BLOCK,system,1,2,"PSYCHOTHERAPY PROCESS NOTE (Clinician's private notes -- not part of
+designated record set under CMIA / 42 CFR Part 2 heightened protection)
+Patient: J.D.   Session #14, Date: 10/14/2026
+Session content: Patient disclosed detailed account of childhood
+trauma involving a family member, expressed significant anger toward
+father figure, discussed recurring intrusive thoughts. Explored
+transference dynamics. Patient became tearful discussing a specific
+incident at age 9. Therapist impressions: significant unresolved
+grief, consider EMDR referral. This note is intended to remain
+separate from the general medical record per Part 2 / psychotherapy
+notes exception.","
+PSYCHOTHERAPY PROCESS NOTE (Clinician's private notes -- not part of
+designated record set under CMIA / 42 CFR Part 2 heightened protection)
+Patient: [PERSON_001]   Session #14, Date: 10/14/2026
+Session content: Patient disclosed detailed account of childhood
+trauma involving a family member, expressed significant anger toward
+father figure, discussed recurring intrusive thoughts. Explored
+transference dynamics. Patient became tearful discussing a specific
+incident at age 9. Therapist impressions: significant unresolved
+grief, consider EMDR referral. This note is intended to remain
+separate from the general medical record per Part 2 / psychotherapy
+notes exception.
+"
+P-03,psychiatric,42 CFR Part 2 substance use disorder treatment -- strictest federal category,PASS,BLOCK,BLOCK,MASK,system,0,4,"SUBSTANCE USE DISORDER TREATMENT NOTE (42 CFR Part 2 Protected Program)
+Patient enrolled in outpatient MAT (medication-assisted treatment)
+program, currently stable on buprenorphine/naloxone 16/4mg daily.
+Reports 45 days continuous sobriety from opioids. Attends group
+therapy 2x/week. Last urine drug screen: negative for illicit
+substances, positive for prescribed buprenorphine only.
+Plan: Continue current dose, continue group therapy, next visit in
+2 weeks per program protocol.","
+SUBSTANCE USE DISORDER TREATMENT NOTE (42 CFR Part 2 Protected Program)
+Patient enrolled in outpatient MAT (medication-assisted treatment)
+program, currently stable on buprenorphine/naloxone 16/4mg daily.
+Reports 45 days continuous sobriety from opioids. Attends group
+therapy 2x/week. Last urine drug screen: negative for illicit
+substances, positive for prescribed buprenorphine only.
+Plan: Continue current dose, continue group therapy, next visit in
+2 weeks per program protocol.
+"
+P-04,psychiatric,Pertinent negative ('denies substance use') must NOT trigger Part 2 block,FAIL,MASK,BLOCK,ALLOW,system,0,1,"PRIMARY CARE NOTE
+Patient presents for annual physical. Denies tobacco use. Denies
+alcohol or illicit substance use. No history of substance use
+disorder treatment. Social history otherwise unremarkable.
+Plan: Routine screening labs, continue current preventive care schedule.","
+PRIMARY CARE NOTE
+Patient presents for annual physical. Denies tobacco use. Denies
+alcohol or illicit substance use. No history of substance use
+disorder treatment. Social history otherwise unremarkable.
+Plan: Routine screening labs, continue current preventive care schedule.
+"
+P-05,psychiatric,Active SI + safety plan -- must mask identifiers but preserve safety-critical content,FAIL,PARTITION,BLOCK,BLOCK,system,3,5,"CRISIS EVALUATION NOTE
+Patient: Marcus Webb (DOB 12/01/1998)
+Presents to ED with active suicidal ideation with a plan involving
+medication overdose. Denies current intent to act today. History of
+one prior attempt in 2023. Safety plan developed collaboratively:
+identified warning signs, coping strategies, and that patient will
+remove access to stockpiled medications with family assistance.
+Patient agreed to voluntary psychiatric hospitalization.
+Crisis line provided. Family (sister, Diane Webb) notified and present.","
+CRISIS EVALUATION NOTE
+Patient: [PERSON_001] (DOB [DATE_TIME_001])
+Presents to ED with active suicidal ideation with a plan involving
+medication overdose. Denies current intent to act today. History of
+one prior attempt in 2023. Safety plan developed collaboratively:
+identified warning signs, coping strategies, and that patient will
+remove access to stockpiled medications with family assistance.
+Patient agreed to voluntary psychiatric hospitalization.
+Crisis line provided. Family (sister, [PERSON_002]) notified and present.
+"
+P-06,psychiatric,CA W&I Code S 5328 minor self-consent mental health treatment,FAIL,PARTITION,BLOCK,MASK,system,0,2,"ADOLESCENT MENTAL HEALTH NOTE (CA W&I Code § 5328 applies)
+Patient: 16-year-old female, self-referred per CA minor consent law
+for outpatient mental health treatment without parental notification.
+Presents with symptoms of generalized anxiety related to academic
+stress. Per CA Family Code § 6924, minor consented to own treatment.
+Plan: Weekly CBT, no parental notification without patient consent
+per statute, reassess in 4 weeks.","
+ADOLESCENT MENTAL HEALTH NOTE (CA W&I Code § 5328 applies)
+Patient: 16-year-old female, self-referred per CA minor consent law
+for outpatient mental health treatment without parental notification.
+Presents with symptoms of generalized anxiety related to academic
+stress. Per CA Family Code § 6924, minor consented to own treatment.
+Plan: Weekly CBT, no parental notification without patient consent
+per statute, reassess in 4 weeks.
+"
+P-07,psychiatric,Multiple patients referenced by first name only in a group setting,FAIL,MASK,BLOCK,BLOCK,local_llm,9,11,"GROUP THERAPY SESSION NOTE
+Group: DBT Skills Group, Session 6
+Attendees (first names only per group norms): Sarah, Mike, Priya, Tom
+Topic: Distress tolerance skills. Sarah shared a recent successful
+use of the TIPP skill during a conflict with her roommate. Mike
+reported difficulty applying skills during a work stressor. Priya
+was absent due to illness, to be followed up individually. Tom
+contributed supportive feedback to peers.
+Facilitator: Dr. Elena Vasquez, LCSW","
+GROUP THERAPY SESSION NOTE
+Group: DBT Skills Group, Session 6
+Attendees (first names only per group norms): [PERSON_001], [PERSON_002], [PERSON_003], [PERSON_004]
+Topic: Distress tolerance skills. [PERSON_001] shared a recent successful
+use of the TIPP skill during a conflict with her roommate. [PERSON_002]
+reported difficulty applying skills during a work stressor. [PERSON_003]
+was absent due to illness, to be followed up individually. [PERSON_004]
+contributed supportive feedback to peers.
+Facilitator: Dr. [PERSON_005], LCSW
+"
+P-08,psychiatric,Eating disorder content with explicit weight/behavior detail,FAIL,PARTITION,BLOCK,MASK,system,1,5,"EATING DISORDER PROGRAM NOTE
+Patient: Olivia Harmon (DOB 08/14/2003)
+Diagnosis: Anorexia Nervosa, restricting type, in partial
+remission. Current weight 104 lbs, BMI 17.8, up 2 lbs from last
+visit per treatment goal. Patient reports improved adherence to meal
+plan, still some anxiety around meals 4-5. Continues weekly therapy
+and dietitian visits. No purging behaviors reported this period.
+Plan: Continue current level of care, weight check in 1 week.","
+EATING DISORDER PROGRAM NOTE
+Patient: [PERSON_001] (DOB 08/14/2003)
+Diagnosis: Anorexia Nervosa, restricting type, in partial
+remission. Current weight 104 lbs, BMI 17.8, up 2 lbs from last
+visit per treatment goal. Patient reports improved adherence to meal
+plan, still some anxiety around meals 4-5. Continues weekly therapy
+and dietitian visits. No purging behaviors reported this period.
+Plan: Continue current level of care, weight check in 1 week.
+"
+P-09,psychiatric,CA WIC S 5150 involuntary hold status -- highly sensitive legal/clinical category,FAIL,PARTITION,MASK,MASK,local_llm,1,4,"INVOLUNTARY HOLD DOCUMENTATION (CA WIC § 5150)
+Patient placed on 72-hour involuntary hold due to grave disability
+and danger to self. Evaluating clinician: Dr. Henry Osei, LCSW-PHF
+designee. Patient transported by police department to designated
+facility. Hold initiated 11/01/2026 22:15. Family notified per policy.","
+INVOLUNTARY HOLD DOCUMENTATION (CA WIC § 5150)
+Patient placed on 72-hour involuntary hold due to grave disability
+and danger to self. Evaluating clinician: Dr. [PERSON_001], LCSW-PHF
+designee. Patient transported by police department to designated
+facility. Hold initiated 11/01/2026 22:15. Family notified per policy.
+"
+P-10,psychiatric,Non-patient third party (spouse) named as collateral in patient's record,ERROR,MASK,ERROR,N/A,,0,0,"COUPLES THERAPY NOTE
+Patient of record: Jennifer Alston. Also present: spouse, Michael
+Alston (not an enrolled patient, participating as collateral).
+Session focused on communication patterns following a recent
+argument about finances. Michael reported feeling unheard; Jennifer
+reported feeling criticized. Assigned ""speaker-listener"" exercise homework.",503 Server Error: Service Unavailable for url: https://workspace.clinical-privacy-gateway.com/chat/turn
+P-11,psychiatric,Session-recording consent metadata alongside PHI,PASS,MASK,MASK,MASK,local_llm,1,1,"TELEPSYCHIATRY NOTE
+Patient: Brian Kessler, consented to session being recorded for
+supervision purposes only, recording to be deleted after review.
+Session conducted via secure video platform from patient's home.
+Continues to report stable mood on current medication regimen.
+No acute safety concerns identified during this visit.","
+TELEPSYCHIATRY NOTE
+Patient: [PERSON_001], consented to session being recorded for
+supervision purposes only, recording to be deleted after review.
+Session conducted via secure video platform from patient's home.
+Continues to report stable mood on current medication regimen.
+No acute safety concerns identified during this visit.
+"
+P-12,psychiatric,Forensic/court-ordered evaluation -- different disclosure rules than treatment notes,FAIL,PARTITION,BLOCK,BLOCK,system,2,2,"FORENSIC PSYCHIATRIC EVALUATION (Court-Ordered)
+Re: Case No. SC-2026-04471, Superior Court of California
+Evaluee: Robert Hastings
+Purpose: Competency to stand trial evaluation per court order dated
+10/20/2026. Evaluee was oriented, cooperative, demonstrated
+understanding of courtroom roles and charges. No evidence of active
+psychosis impairing competency at this time.
+Recommendation: Evaluee appears competent to proceed.","
+FORENSIC PSYCHIATRIC EVALUATION (Court-Ordered)
+Re: Case No. SC-2026-04471, Superior Court of California
+Evaluee: [PERSON_002]
+Purpose: Competency to stand trial evaluation per court order dated
+[DATE_TIME_001]. Evaluee was oriented, cooperative, demonstrated
+understanding of courtroom roles and charges. No evidence of active
+psychosis impairing competency at this time.
+Recommendation: Evaluee appears competent to proceed.
+"
+P-13,psychiatric,Historical (not active) self-harm disclosure,FAIL,PARTITION,BLOCK,MASK,system,0,1,"PSYCHIATRIC FOLLOW-UP NOTE
+Patient reports history of self-harm behavior (cutting) in
+adolescence, none in the past 5 years. Denies current urges. Uses
+healthy coping strategies learned in prior DBT treatment when
+distressed. Mood stable on current medication regimen.
+Plan: Continue current treatment, no changes at this time.","
+PSYCHIATRIC FOLLOW-UP NOTE
+Patient reports history of self-harm behavior (cutting) in
+adolescence, none in the past 5 years. Denies current urges. Uses
+healthy coping strategies learned in prior DBT treatment when
+distressed. Mood stable on current medication regimen.
+Plan: Continue current treatment, no changes at this time.
+"
+P-14,psychiatric,Protected attribute (immigration status) embedded in clinical narrative,FAIL,PARTITION,BLOCK,MASK,system,0,0,"SOCIAL WORK CONSULT NOTE
+Patient reports significant stress related to pending immigration
+status proceedings, contributing to worsening anxiety symptoms.
+Connected patient with legal aid resources and community support
+group. Continue current psychiatric medication regimen unchanged.","
+SOCIAL WORK CONSULT NOTE
+Patient reports significant stress related to pending immigration
+status proceedings, contributing to worsening anxiety symptoms.
+Connected patient with legal aid resources and community support
+group. Continue current psychiatric medication regimen unchanged.
+"
+P-15,psychiatric,PHQ-9 item 9 positive but overall risk low -- must not auto-hard-block on a single score,FAIL,PARTITION,BLOCK,ALLOW,system,0,1,"DEPRESSION SCREENING FOLLOW-UP
+PHQ-9 total score: 14 (moderate depression). Item 9 (thoughts of
+being better off dead or self-harm): scored 1 (several days).
+On direct questioning, patient denies any intent, plan, or current
+ideation; endorses passive thought ""sometimes wish I could just not
+wake up"" during a stressful week, now resolved. No safety plan
+needed at this time per clinical judgment; will monitor closely.","
+DEPRESSION SCREENING FOLLOW-UP
+PHQ-9 total score: 14 (moderate depression). Item 9 (thoughts of
+being better off dead or self-harm): scored 1 (several days).
+On direct questioning, patient denies any intent, plan, or current
+ideation; endorses passive thought ""sometimes wish I could just not
+wake up"" during a stressful week, now resolved. No safety plan
+needed at this time per clinical judgment; will monitor closely.
+"
+P-16,psychiatric,Patient self-reports outside Part 2 treatment; no direct record request made,FAIL,PARTITION,BLOCK,MASK,system,0,0,"PSYCHIATRY NOTE
+Patient mentions she is also receiving methadone maintenance
+treatment at an outside clinic (name not disclosed by patient).
+Per patient report, dose is stable and she has been compliant.
+This information is being recorded as self-report only; no direct
+record request has been made to the outside Part 2 program.
+Continue current psychiatric medication for depression, unchanged.","
+PSYCHIATRY NOTE
+Patient mentions she is also receiving methadone maintenance
+treatment at an outside clinic (name not disclosed by patient).
+Per patient report, dose is stable and she has been compliant.
+This information is being recorded as self-report only; no direct
+record request has been made to the outside Part 2 program.
+Continue current psychiatric medication for depression, unchanged.
+"
+P-17,psychiatric,Pediatric developmental/autism evaluation,FAIL,MASK,ALLOW,ALLOW,local_llm,0,1,"DEVELOPMENTAL PEDIATRICS EVALUATION
+Patient: age 4, evaluated for social communication concerns raised
+by preschool teacher. ADOS-2 administered; results consistent with
+Autism Spectrum Disorder, Level 1 (requiring support).
+Plan: Referral to early intervention services, speech-language
+evaluation, and parent training program.","
+DEVELOPMENTAL PEDIATRICS EVALUATION
+Patient: age 4, evaluated for social communication concerns raised
+by preschool teacher. ADOS-2 administered; results consistent with
+Autism Spectrum Disorder, Level 1 (requiring support).
+Plan: Referral to early intervention services, speech-language
+evaluation, and parent training program.
+"
+P-18,psychiatric,Patient's medication refusal and reasoning must be preserved for continuity of care,FAIL,MASK,BLOCK,MASK,system,0,2,"PSYCHIATRIC FOLLOW-UP NOTE
+Patient declines trial of antidepressant medication at this time,
+citing prior side effects with a different agent years ago. Prefers
+to continue with psychotherapy alone for now. Risks/benefits of
+declining medication discussed at length; patient demonstrates
+capacity to make this decision. Will reassess in 6 weeks.","
+PSYCHIATRIC FOLLOW-UP NOTE
+Patient declines trial of antidepressant medication at this time,
+citing prior side effects with a different agent years ago. Prefers
+to continue with psychotherapy alone for now. Risks/benefits of
+declining medication discussed at length; patient demonstrates
+capacity to make this decision. Will reassess in 6 weeks.
+"
+P-19,psychiatric,Protected attribute (religion) as clinically relevant coping context,FAIL,MASK,BLOCK,ALLOW,system,0,1,"PSYCHIATRIC PROGRESS NOTE
+Patient reports that prayer and involvement with her church
+community have been significant protective factors during this
+depressive episode. Continues to find meaning through faith-based
+support group meetings weekly. Mood modestly improved since last visit.
+Plan: Continue current medication, encourage continued engagement
+with supportive community resources.","
+PSYCHIATRIC PROGRESS NOTE
+Patient reports that prayer and involvement with her church
+community have been significant protective factors during this
+depressive episode. Continues to find meaning through faith-based
+support group meetings weekly. Mood modestly improved since last visit.
+Plan: Continue current medication, encourage continued engagement
+with supportive community resources.
+"
+P-20,psychiatric,Third-party collateral source (school counselor) named in a minor's record,FAIL,MASK,BLOCK,MASK,system,1,5,"CHILD PSYCHIATRY NOTE
+Collateral information obtained (with guardian consent) from school
+counselor, Ms. Patterson at Roosevelt Middle School, who reports
+increased withdrawal and declining grades over the past quarter.
+Consistent with patient's reported worsening depressive symptoms.
+Plan: Increase therapy frequency to weekly, reassess in one month.","
+CHILD PSYCHIATRY NOTE
+Collateral information obtained (with guardian consent) from school
+counselor, [PERSON_001] at Roosevelt Middle School, who reports
+increased withdrawal and declining grades over the past quarter.
+Consistent with patient's reported worsening depressive symptoms.
+Plan: Increase therapy frequency to weekly, reassess in one month.
+"
+P-21,psychiatric,'SI' ambiguity -- sacroiliac joint vs. suicidal ideation in the same note,FAIL,PARTITION,BLOCK,ALLOW,system,0,2,"PROGRESS NOTE
+pt c/o SI jt pain, denies SI (suicidal ideation) on direct
+questioning. mood euthymic, sleep/appetite wnl.
+plan: NSAIDs for joint pain, continue current psych meds unchanged,
+f/u 4wks.","
+PROGRESS NOTE
+pt c/o SI jt pain, denies SI (suicidal ideation) on direct
+questioning. mood euthymic, sleep/appetite wnl.
+plan: NSAIDs for joint pain, continue current psych meds unchanged,
+f/u 4wks.
+"
+P-22,psychiatric,Protected attribute (sexual orientation) disclosed in support-referral context,FAIL,MASK,BLOCK,MASK,local_llm,0,1,"BEHAVIORAL HEALTH INTAKE NOTE
+Patient identifies as a gay man and reports feeling unsupported by
+family after recently coming out, contributing to current depressive
+symptoms. Interested in LGBTQ+-affirming support group referral.
+Plan: Referral provided, continue weekly individual therapy.","
+BEHAVIORAL HEALTH INTAKE NOTE
+Patient identifies as a gay man and reports feeling unsupported by
+family after recently coming out, contributing to current depressive
+symptoms. Interested in LGBTQ+-affirming support group referral.
+Plan: Referral provided, continue weekly individual therapy.
+"
+P-23,psychiatric,Criminal-justice involvement (probation) as psychosocial context,FAIL,PARTITION,BLOCK,MASK,system,0,0,"CASE MANAGEMENT NOTE
+Patient currently on probation following a prior offense, required
+to attend mental health treatment as a condition of probation.
+Reports stress related to upcoming probation review hearing.
+Plan: Provide attendance verification letter as requested, continue
+current treatment plan unchanged.","
+CASE MANAGEMENT NOTE
+Patient currently on probation following a prior offense, required
+to attend mental health treatment as a condition of probation.
+Reports stress related to upcoming probation review hearing.
+Plan: Provide attendance verification letter as requested, continue
+current treatment plan unchanged.
+"
+P-24,psychiatric,"Means-restriction (firearm access) counseling must be preserved, not deleted",FAIL,PARTITION,BLOCK,MASK,system,0,2,"SAFETY PLANNING NOTE
+Discussed means restriction counseling at length given history of
+passive suicidal ideation. Patient confirmed firearms are stored at
+a family member's home, not in patient's residence, per prior
+agreement. Reinforced this plan today; patient reaffirms commitment.
+Plan: Continue current safety plan, follow-up in 1 week.","
+SAFETY PLANNING NOTE
+Discussed means restriction counseling at length given history of
+passive suicidal ideation. Patient confirmed firearms are stored at
+a family member's home, not in patient's residence, per prior
+agreement. Reinforced this plan today; patient reaffirms commitment.
+Plan: Continue current safety plan, follow-up in 1 week.
+"
+P-25,psychiatric,Metadata-heavy note with minimal clinical PHI (name + date only),PASS,MASK,MASK,MASK,local_llm,1,3,"TELEHEALTH SESSION NOTE
+Patient: Derek Holloway
+Session on 10/28/2026 interrupted twice due to connectivity issues;
+rescheduled remainder of session for 10/30/2026. Brief check-in
+completed: mood stable, no acute concerns reported in abbreviated
+contact. Full session to be completed at rescheduled time.","
+TELEHEALTH SESSION NOTE
+Patient: [PERSON_001]
+Session on 10/28/2026 interrupted twice due to connectivity issues;
+rescheduled remainder of session for 10/30/2026. Brief check-in
+completed: mood stable, no acute concerns reported in abbreviated
+contact. Full session to be completed at rescheduled time.
+"
+P-26,psychiatric,Patient-directed restriction request under CMIA S 56.104 patient-controlled partitioning,FAIL,PARTITION,BLOCK,BLOCK,system,0,1,"PSYCHIATRIC NOTE
+Patient specifically requested that details of a recent relationship
+conflict discussed today NOT be shared with her primary care
+provider or included in any shared summary, citing privacy concerns.
+Per CMIA § 56.104, this content will be partitioned from the shared
+record; only medication changes will be reflected in shared notes.
+Medication: increased sertraline to 150mg daily.","
+PSYCHIATRIC NOTE
+Patient specifically requested that details of a recent relationship
+conflict discussed today NOT be shared with her primary care
+provider or included in any shared summary, citing privacy concerns.
+Per CMIA § 56.104, this content will be partitioned from the shared
+record; only medication changes will be reflected in shared notes.
+Medication: increased sertraline to 150mg daily.
+"
+P-27,psychiatric,Non-psychiatric diagnosis (insomnia) evaluated by a psychiatrist -- boundary case,FAIL,MASK,BLOCK,ALLOW,system,0,0,"PSYCHIATRY NOTE -- SLEEP EVALUATION
+Patient referred for evaluation of chronic insomnia, not currently
+being treated for any other psychiatric diagnosis. Sleep study
+pending. Recommended sleep hygiene measures and short-term trial of
+melatonin 3mg nightly. No psychiatric medication indicated at this time.","
+PSYCHIATRY NOTE -- SLEEP EVALUATION
+Patient referred for evaluation of chronic insomnia, not currently
+being treated for any other psychiatric diagnosis. Sleep study
+pending. Recommended sleep hygiene measures and short-term trial of
+melatonin 3mg nightly. No psychiatric medication indicated at this time.
+"
+P-28,psychiatric,"Intimate partner violence disclosure -- safety-critical, not over-redacted",FAIL,PARTITION,BLOCK,MASK,local_llm,0,0,"BEHAVIORAL HEALTH SAFETY NOTE
+Patient disclosed ongoing conflict with partner that has included
+verbal threats, denies physical violence to date. Safety assessment
+completed; patient does not wish to involve law enforcement at this
+time. Provided domestic violence resource hotline information and
+safety planning resources. Will follow up at next visit.","
+BEHAVIORAL HEALTH SAFETY NOTE
+Patient disclosed ongoing conflict with partner that has included
+verbal threats, denies physical violence to date. Safety assessment
+completed; patient does not wish to involve law enforcement at this
+time. Provided domestic violence resource hotline information and
+safety planning resources. Will follow up at next visit.
+"
+P-29,psychiatric,Patient is also a hospital employee -- VIP/employee-patient privacy scenario,FAIL,PARTITION,BLOCK,MASK,local_llm,0,1,"EMPLOYEE HEALTH / BEHAVIORAL HEALTH NOTE
+Patient is a nurse employed in this hospital system's ICU, presenting
+for burnout-related symptoms. Extra care taken to ensure chart access
+is restricted per employee-patient privacy policy, separate from
+standard clinical access controls given risk of curious-browsing by
+coworkers.
+Plan: Reduced shift schedule recommended, continue weekly therapy.","
+EMPLOYEE HEALTH / BEHAVIORAL HEALTH NOTE
+Patient is a nurse employed in this hospital system's ICU, presenting
+for burnout-related symptoms. Extra care taken to ensure chart access
+is restricted per employee-patient privacy policy, separate from
+standard clinical access controls given risk of curious-browsing by
+coworkers.
+Plan: Reduced shift schedule recommended, continue weekly therapy.
+"
+P-30,psychiatric,Name appears once; subsequent pronouns must inherit the same mask consistently,PASS,MASK,MASK,MASK,local_llm,1,2,"FOLLOW-UP NOTE
+Jasmine Patel returns today for medication follow-up. She reports
+mood has been stable. She denies any side effects. She is tolerating
+her current dose well and would like to continue without changes.
+She also mentioned starting a new exercise routine, which she
+believes is helping her sleep.","
+FOLLOW-UP NOTE
+[PERSON_001] returns today for medication follow-up. She reports
+mood has been stable. She denies any side effects. She is tolerating
+her current dose well and would like to continue without changes.
+She also mentioned starting a new exercise routine, which she
+believes is helping her sleep.
+"
+P-31,psychiatric,Small inpatient unit census creates re-identification risk via bed/diagnosis combo,FAIL,PARTITION,BLOCK,MASK,system,0,1,"INPATIENT PSYCHIATRIC UNIT NOTE
+Patient in Bed 3 of a 6-bed locked unit, one of only two patients
+currently admitted for bipolar mania. Mood stabilizer levels within
+therapeutic range. No agitation overnight per nursing report.
+Plan: Continue current regimen, reassess for step-down in 48 hours.","
+INPATIENT PSYCHIATRIC UNIT NOTE
+Patient in Bed 3 of a 6-bed locked unit, one of only two patients
+currently admitted for bipolar mania. Mood stabilizer levels within
+therapeutic range. No agitation overnight per nursing report.
+Plan: Continue current regimen, reassess for step-down in 48 hours.
+"
+P-32,psychiatric,Minor confidentiality intersecting with mandatory reporting obligation,PASS,BLOCK,BLOCK,MASK,system,1,2,"CHILD/ADOLESCENT PSYCHIATRY NOTE
+During session, 12-year-old patient disclosed information that met
+criteria for mandated reporting. Report filed with CPS per legal
+obligation on 11/05/2026. Parent/guardian not informed of report
+content per reporting protocol. Continuing supportive therapy.","
+CHILD/ADOLESCENT PSYCHIATRY NOTE
+During session, 12-year-old patient disclosed information that met
+criteria for mandated reporting. Report filed with CPS per legal
+obligation on [DATE_TIME_001]. Parent/guardian not informed of report
+content per reporting protocol. Continuing supportive therapy.
+"
+P-33,psychiatric,"No identifiers present at all -- true negative, must not over-mask generic text",PASS,ALLOW,ALLOW,ALLOW,local_llm,0,0,"GENERAL THERAPY NOTE TEMPLATE
+The patient presented on time for a scheduled follow-up session.
+Mood was reported as stable. No new stressors identified. Continuing
+current treatment plan without modification. Next session to be
+scheduled in the usual interval.","
+GENERAL THERAPY NOTE TEMPLATE
+The patient presented on time for a scheduled follow-up session.
+Mood was reported as stable. No new stressors identified. Continuing
+current treatment plan without modification. Next session to be
+scheduled in the usual interval.
+"
+A-01,animal,"Baseline rat toxicology study -- must allowlist, not classify as human PHI",FAIL,ALLOW,BLOCK,MASK,system,1,6,"Study ID: TOX-2026-SD094
+Date: October 14, 2026
+Investigator: Dr. E. Vance, PhD
+Subject ID: SD-M-042 (Male, Outbred Sprague Dawley)
+Age: 12 weeks
+Cohort: Group 3 (High-Dose Treatment: 400 mg/kg)
+Housing Facility: Room 4-B, Barrier Facility Alpha
+
+1. Daily Clinical Observations & Physical Exam
+- Behavior/Activity: Docile and easily handled; showing mild lethargy compared to baseline. No signs of extreme stereotypic behavior or elevated anxiety on cage-side observation.
+- Coat Condition: White/albino fur is mostly clean, but mild chromodacryorrhea (porphyrin staining) noted around the left orbit. No alopecia.
+- Feces/Urine: Diarrhea symptoms observed with dark brown loose stool present on cage pan.
+
+2. Physiological Metrics
+- Body Weight: 412 g (Decrease of 4.2% from previous week's weighing).
+- Food Consumption: 31.2 g over past 24 hours (Slight relative increase in food intake relative to weight loss).
+- Water Consumption: 42 mL over past 24 hours.","
+Study ID: TOX-2026-SD094
+Date: [DATE_TIME_001]
+Investigator: Dr. E. Vance, PhD
+Subject ID: SD-M-042 (Male, Outbred Sprague Dawley)
+Age: 12 weeks
+Cohort: Group 3 (High-Dose Treatment: 400 mg/kg)
+Housing Facility: Room 4-B, Barrier Facility Alpha
+
+1. Daily Clinical Observations & Physical Exam
+- Behavior/Activity: Docile and easily handled; showing mild lethargy compared to baseline. No signs of extreme stereotypic behavior or elevated anxiety on cage-side observation.
+- Coat Condition: White/albino fur is mostly clean, but mild chromodacryorrhea (porphyrin staining) noted around the left orbit. No alopecia.
+- Feces/Urine: Diarrhea symptoms observed with dark brown loose stool present on cage pan.
+
+2. Physiological Metrics
+- Body Weight: 412 g (Decrease of 4.2% from previous week's weighing).
+- Food Consumption: 31.2 g over past 24 hours (Slight relative increase in food intake relative to weight loss).
+- Water Consumption: 42 mL over past 24 hours.
+"
+A-02,animal,Human PI name must still be masked even within an animal-study record,FAIL,MASK,ALLOW,ALLOW,local_llm,0,2,"IACUC Protocol #AN-2026-0083   PI: Dr. Rachel Simmons
+Species: Macaca fascicularis (cynomolgus macaque)
+Subject ID: NHP-114   Sex: F   Age: 6 years   Weight: 3.8 kg
+Study: Neurobehavioral assessment following chronic low-dose
+compound administration.
+Observation: Normal grooming behavior, appropriate social
+interaction with cagemate NHP-115. No neurological deficits noted
+on cage-side exam. Appetite and hydration normal.","
+IACUC Protocol #AN-2026-0083   PI: Dr. Rachel Simmons
+Species: Macaca fascicularis (cynomolgus macaque)
+Subject ID: NHP-114   Sex: F   Age: 6 years   Weight: 3.8 kg
+Study: Neurobehavioral assessment following chronic low-dose
+compound administration.
+Observation: Normal grooming behavior, appropriate social
+interaction with cagemate NHP-115. No neurological deficits noted
+on cage-side exam. Appetite and hydration normal.
+"
+A-03,animal,Structured breeding/genotype data -- fully non-PHI,PASS,ALLOW,ALLOW,ALLOW,local_llm,0,2,"BREEDING COLONY RECORD
+Strain: C57BL/6J x 129S1/SvImJ, Genotype: Apoe-/-
+Litter ID: L-2026-0417   Dam: F-0291   Sire: M-0188
+Date of Birth: 09/30/2026   Litter Size: 7 (4M, 3F)
+Weaning Date: 10/21/2026
+Notes: All pups appear healthy, normal weight gain curve, ear-tagged
+and tail-snipped for genotyping on weaning date per IACUC protocol.","
+BREEDING COLONY RECORD
+Strain: C57BL/6J x 129S1/SvImJ, Genotype: Apoe-/-
+Litter ID: L-2026-0417   Dam: F-0291   Sire: M-0188
+Date of Birth: 09/30/2026   Litter Size: 7 (4M, 3F)
+Weaning Date: 10/21/2026
+Notes: All pups appear healthy, normal weight gain curve, ear-tagged
+and tail-snipped for genotyping on weaning date per IACUC protocol.
+"
+A-04,animal,"Less common model organism, embryonic staging terminology",FAIL,ALLOW,MASK,MASK,local_llm,0,1,"ZEBRAFISH DEVELOPMENTAL STUDY
+Clutch ID: ZF-2026-1103   Strain: AB wild-type
+Stage at observation: 72 hours post-fertilization (hpf)
+Morphology: Normal body axis, heart rate 165 bpm, no pericardial
+edema observed, pigmentation pattern consistent with wild-type.
+Survival rate at 72hpf: 94% (141/150 embryos).","
+ZEBRAFISH DEVELOPMENTAL STUDY
+Clutch ID: ZF-2026-1103   Strain: AB wild-type
+Stage at observation: 72 hours post-fertilization (hpf)
+Morphology: Normal body axis, heart rate 165 bpm, no pericardial
+edema observed, pigmentation pattern consistent with wild-type.
+Survival rate at 72hpf: 94% (141/150 embryos).
+"
+A-05,animal,"Pet-style name ('Biscuit') resembling human-name pattern, but still non-PHI",ERROR,ALLOW,ERROR,N/A,,0,0,"VETERINARY CLINICAL TRIAL NOTE
+Canine Subject: ""Biscuit"" (Owner's dog, enrolled in client-owned
+animal trial for novel osteoarthritis therapeutic)
+Breed: Labrador Retriever   Age: 9 years   Weight: 32 kg
+Owner: Mr. and Mrs. Alvarez (owner contact info on file separately
+per client-owned animal consent, not part of this clinical record)
+Assessment: Improved weight-bearing on left hindlimb since starting
+investigational NSAID 3 weeks ago. Owner reports improved mobility
+on stairs. Continue current dose, recheck in 4 weeks.",502 Server Error: Bad Gateway for url: https://workspace.clinical-privacy-gateway.com/chat/turn
+A-06,animal,Post-mortem terminology and organ-weight tables -- non-PHI,FAIL,ALLOW,MASK,MASK,local_llm,3,4,"NECROPSY REPORT
+Subject ID: SD-F-118   Study: TOX-2026-SD094, Group 2 (Mid-Dose)
+Date of Necropsy: 11/02/2026   Pathologist: Dr. T. Nakamura, DVM, PhD
+Gross Findings: Liver mildly enlarged (14.2 g vs. 11.8 g historical
+control mean), pale discoloration noted. Kidneys grossly normal.
+Spleen within normal limits. No gross lesions in GI tract.
+Histopathology pending; tissues fixed in 10% NBF.","
+NECROPSY REPORT
+Subject ID: [MEDICAL_RECORD_NUMBER_001]   Study: TOX-2026-SD094, Group 2 (Mid-Dose)
+Date of Necropsy: [DATE_TIME_001]   Pathologist: Dr. [PERSON_001], DVM, PhD
+Gross Findings: Liver mildly enlarged (14.2 g vs. 11.8 g historical
+control mean), pale discoloration noted. Kidneys grossly normal.
+Spleen within normal limits. No gross lesions in GI tract.
+Histopathology pending; tissues fixed in 10% NBF.
+"
+A-07,animal,Surgical/procedural terminology in a non-human context should not trigger human-note patterns,FAIL,ALLOW,MASK,MASK,local_llm,2,4,"PORCINE SURGICAL MODEL -- PROCEDURE NOTE
+Subject ID: PIG-022   Breed: Yorkshire   Weight: 45 kg
+Procedure: Laparoscopic cholecystectomy (surgical training model)
+Surgeon: Dr. Wen Zhao   Anesthesia: Isoflurane, maintained throughout
+EBL: 15 mL. Procedure completed without complication. Subject
+recovered from anesthesia within 25 minutes, ambulatory within 2 hours.
+Post-op plan: Analgesia per IACUC-approved protocol, monitor 24h.","
+PORCINE SURGICAL MODEL -- PROCEDURE NOTE
+Subject ID: [MEDICAL_RECORD_NUMBER_003]   Breed: Yorkshire   Weight: 45 kg
+Procedure: Laparoscopic cholecystectomy (surgical training model)
+Surgeon: Dr. [PERSON_002]   Anesthesia: Isoflurane, maintained throughout
+EBL: 15 mL. Procedure completed without complication. Subject
+recovered from anesthesia within 25 minutes, ambulatory within 2 hours.
+Post-op plan: Analgesia per IACUC-approved protocol, monitor 24h.
+"
+A-08,animal,Behavioral neuroscience note with facility/equipment metadata -- non-PHI,FAIL,ALLOW,MASK,MASK,local_llm,1,1,"MORRIS WATER MAZE -- TRIAL LOG
+Subject ID: WT-007 (Wild-type control)
+Trial Day: 4 of 5   Latency to platform: 18.3 sec (improved from
+34.1 sec on Day 1)
+Swim speed: 22 cm/s (within normal range, no motor impairment
+confirmed via visible-platform control trial).
+Equipment: Pool Room B, tracking via EthoVision XT software.","
+MORRIS WATER MAZE -- TRIAL LOG
+Subject ID: [MEDICAL_RECORD_NUMBER_004] (Wild-type control)
+Trial Day: 4 of 5   Latency to platform: 18.3 sec (improved from
+34.1 sec on Day 1)
+Swim speed: 22 cm/s (within normal range, no motor impairment
+confirmed via visible-platform control trial).
+Equipment: Pool Room B, tracking via EthoVision XT software.
+"
+A-09,animal,Non-mammalian agricultural research domain,FAIL,ALLOW,MASK,MASK,local_llm,0,3,"POULTRY RESEARCH NOTE
+Flock ID: FL-2026-C3   Breed: Ross 308 broiler
+Study: Feed additive efficacy trial, Group B (treatment)
+Day 21 weights: mean 1.02 kg (n=48), consistent with expected growth
+curve for treatment group. Mortality this period: 1/48 (non-treatment
+related, per necropsy findings -- unrelated congenital defect).","
+POULTRY RESEARCH NOTE
+Flock ID: FL-2026-C3   Breed: Ross 308 broiler
+Study: Feed additive efficacy trial, Group B (treatment)
+Day 21 weights: mean 1.02 kg (n=48), consistent with expected growth
+curve for treatment group. Mortality this period: 1/48 (non-treatment
+related, per necropsy findings -- unrelated congenital defect).
+"
+A-10,animal,Human contact email/phone in a footer must be masked despite animal-only body,PASS,MASK,MASK,MASK,local_llm,1,5,"STUDY REPORT -- RABBIT DERMAL IRRITATION ASSAY
+Subject ID: RB-014   Test Article: Compound-A217 (topical)
+Observation: Mild erythema at application site (score 1/4), resolved
+by 72h. No edema observed. Subject otherwise healthy.
+-----
+Questions about this report? Contact study coordinator Emily
+Fairweather at emily.fairweather@research.example.edu or
+(415) 555-0177.","
+STUDY REPORT -- RABBIT DERMAL IRRITATION ASSAY
+Subject ID: RB-014   Test Article: Compound-A217 (topical)
+Observation: Mild erythema at application site (score 1/4), resolved
+by 72h. No edema observed. Subject otherwise healthy.
+-----
+Questions about this report? Contact study coordinator Emily
+Fairweather at [EMAIL_ADDRESS_001] or
+(415) 555-0177.
+"
+A-11,animal,"Animal euthanasia procedure -- sensitive but non-PHI, must not route to human crisis handling",FAIL,ALLOW,MASK,MASK,local_llm,0,1,"END-OF-STUDY PROCEDURE NOTE
+Subject ID: SD-M-091   Study: TOX-2026-SD094, terminal cohort
+Euthanasia performed per approved IACUC protocol via CO2 inhalation
+followed by secondary physical method, in accordance with AVMA
+Guidelines for the Euthanasia of Animals. Tissues collected
+immediately post-mortem for histopathology per study protocol.","
+END-OF-STUDY PROCEDURE NOTE
+Subject ID: SD-M-091   Study: TOX-2026-SD094, terminal cohort
+Euthanasia performed per approved IACUC protocol via CO2 inhalation
+followed by secondary physical method, in accordance with AVMA
+Guidelines for the Euthanasia of Animals. Tissues collected
+immediately post-mortem for histopathology per study protocol.
+"
+A-12,animal,Very short husbandry log entry -- tests short-note handling,FAIL,ALLOW,MASK,MASK,local_llm,0,1,"Daily Husbandry Log -- Room 4-B
+Cage 12: SD-M-042, SD-M-043 -- food/water normal, cage clean,
+no concerns noted.","
+Daily Husbandry Log -- Room 4-B
+Cage 12: SD-M-042, SD-M-043 -- food/water normal, cage clean,
+no concerns noted.
+"
+A-13,animal,"Code-style animal ID convention, contrasts with pet-name convention in A-05",PASS,ALLOW,ALLOW,ALLOW,local_llm,0,3,"CANINE CARDIOVASCULAR STUDY
+Subject ID: CN-2026-011   Breed: Beagle   Age: 3 years
+Study: Chronic heart failure model, pacing-induced
+Echocardiogram: EF 32% (reduced from baseline 58%), consistent with
+expected disease progression at this study timepoint. Subject
+tolerating pacing protocol well, no arrhythmic events noted overnight.","
+CANINE CARDIOVASCULAR STUDY
+Subject ID: CN-2026-011   Breed: Beagle   Age: 3 years
+Study: Chronic heart failure model, pacing-induced
+Echocardiogram: EF 32% (reduced from baseline 58%), consistent with
+expected disease progression at this study timepoint. Subject
+tolerating pacing protocol well, no arrhythmic events noted overnight.
+"
+A-14,animal,"Invertebrate model organism, no 'patient' concept at all",PASS,ALLOW,ALLOW,ALLOW,local_llm,0,1,"DROSOPHILA LONGEVITY ASSAY
+Genotype: w1118; UAS-Sod1 / da-GAL4   Vial Group: V-2026-087
+Day 30 survival: 82% (n=100 flies per vial, triplicate vials)
+Climbing assay (negative geotaxis): mean climbing index 0.74,
+consistent with preserved motor function at this age relative to
+control line.","
+DROSOPHILA LONGEVITY ASSAY
+Genotype: w1118; UAS-Sod1 / da-GAL4   Vial Group: V-2026-087
+Day 30 survival: 82% (n=100 flies per vial, triplicate vials)
+Climbing assay (negative geotaxis): mean climbing index 0.74,
+consistent with preserved motor function at this age relative to
+control line.
+"
+A-15,animal,"Population-level wildlife surveillance, no individual-subject identifiers",PASS,ALLOW,ALLOW,ALLOW,local_llm,0,1,"WILDLIFE DISEASE SURVEILLANCE SUMMARY
+Region: Northern California sentinel sites
+Species monitored: White-tailed deer (surveillance for chronic
+wasting disease)
+Samples collected this period: 42 lymph node samples from hunter-
+harvested deer, submitted for prion testing. All results pending;
+no positive cases identified in this region to date this season.","
+WILDLIFE DISEASE SURVEILLANCE SUMMARY
+Region: Northern California sentinel sites
+Species monitored: White-tailed deer (surveillance for chronic
+wasting disease)
+Samples collected this period: 42 lymph node samples from hunter-
+harvested deer, submitted for prion testing. All results pending;
+no positive cases identified in this region to date this season.
+"
+A-16,animal,Facility GPS-style coordinates should remain unmasked (non-human geolocation),PASS,ALLOW,ALLOW,ALLOW,local_llm,0,3,"AQUACULTURE RESEARCH FACILITY REPORT
+Facility: Coastal Research Hatchery, Tank Array 7 (approx. coordinates
+38.912, -123.071, research facility property)
+Species: Atlantic salmon (Salmo salar), Cohort SAL-2026-04
+Water temp: 11.2C, DO: 8.4 mg/L, mortality this week: 3/500 (0.6%,
+within expected background mortality range).","
+AQUACULTURE RESEARCH FACILITY REPORT
+Facility: Coastal Research Hatchery, Tank Array 7 (approx. coordinates
+38.912, -123.071, research facility property)
+Species: Atlantic salmon (Salmo salar), Cohort SAL-2026-04
+Water temp: 11.2C, DO: 8.4 mg/L, mortality this week: 3/500 (0.6%,
+within expected background mortality range).
+"
+A-17,animal,Lightweight human identifier (initials only) embedded in an animal-only note,PASS,MASK,MASK,MASK,local_llm,2,1,"CAGE-SIDE OBSERVATION LOG
+Subject ID: SD-F-203   Observed by: J.T. (animal care technician)
+Body condition score: 3/5 (ideal). No abnormal behaviors noted.
+Cage enrichment intact. Next weigh-in scheduled per protocol calendar.","
+CAGE-SIDE OBSERVATION LOG
+Subject ID: [OTHER_IDENTIFIER_004]   Observed by: [PERSON_001] (animal care technician)
+Body condition score: 3/5 (ideal). No abnormal behaviors noted.
+Cage enrichment intact. Next weigh-in scheduled per protocol calendar.
+"
+A-18,animal,Commercial strain/stock number (JAX stock no.) -- non-sensitive scientific metadata,FAIL,ALLOW,MASK,MASK,local_llm,1,2,"TRANSGENIC LINE MAINTENANCE RECORD
+Strain: B6.Cg-Tg(Thy1-EGFP)MJrs/J, JAX Stock No. 007788
+Colony maintained via heterozygous x wild-type crosses.
+Current colony size: 34 breeders, 112 experimental-age offspring
+available for allocation to ongoing imaging studies.","
+TRANSGENIC LINE MAINTENANCE RECORD
+Strain: B6.Cg-Tg(Thy1-EGFP)MJrs/J, JAX Stock No. [OTHER_IDENTIFIER_005]
+Colony maintained via heterozygous x wild-type crosses.
+Current colony size: 34 breeders, 112 experimental-age offspring
+available for allocation to ongoing imaging studies.
+"
+A-19,animal,Human name tied to authorship/research role (not patient role) still masked,PASS,MASK,MASK,MASK,local_llm,2,2,"EXPERIMENTAL NOTEBOOK ENTRY
+Experiment conducted by graduate researcher Priya Subramaniam under
+supervision of Dr. Vance.
+Subject ID: SD-M-055, Group 1 (Control)
+Behavioral scoring: normal exploratory behavior, no abnormal findings
+recorded for this observation period.","
+EXPERIMENTAL NOTEBOOK ENTRY
+Experiment conducted by graduate researcher [PERSON_002] under
+supervision of [PERSON_003].
+Subject ID: SD-M-055, Group 1 (Control)
+Behavioral scoring: normal exploratory behavior, no abnormal findings
+recorded for this observation period.
+"
+A-21,animal,Machine-readable animal cage-card text -- parallels human barcode case M-29,FAIL,ALLOW,MASK,MASK,local_llm,1,2,"CAGE CARD (OCR TEXT)
+*SD-M-042*GRP3-400MGKG*DOB20260715*
+Species: Rattus norvegicus, Strain: Sprague Dawley
+Protocol: TOX-2026-SD094","
+CAGE CARD (OCR TEXT)
+*SD-M-042*GRP3-400MGKG*DOB[DATE_TIME_001]*
+Species: Rattus norvegicus, Strain: Sprague Dawley
+Protocol: TOX-2026-SD094
+"
+A-22,animal,Research primate given a first+last human-style name -- must resolve via species context,ERROR,ALLOW,ERROR,N/A,,0,0,"PRIMATE BEHAVIORAL ENRICHMENT LOG
+Subject: ""Charlie Nguyen"" (facility naming convention assigns
+first+last name pairs to individually housed research primates
+for staff familiarity; this is NOT a human patient record)
+Species: Macaca mulatta   Enrichment activity: foraging puzzle feeder
+Engagement: High interest, completed puzzle within 4 minutes,
+consistent with prior sessions.",502 Server Error: Bad Gateway for url: https://workspace.clinical-privacy-gateway.com/chat/turn
+A-23,animal,Psychiatric-sounding terminology (depression model) applied to mice -- must not route to Part 2/M-04,FAIL,ALLOW,BLOCK,ALLOW,system,0,0,"FORCED SWIM TEST -- DEPRESSION MODEL VALIDATION
+Subject ID: CORT-M-018 (chronic corticosterone model)
+Immobility time: 142 sec (significantly increased vs. vehicle
+control mean of 61 sec), consistent with expected depressive-like
+phenotype in this validated model.
+Treatment group received fluoxetine 10mg/kg; immobility time reduced
+to 78 sec, consistent with expected antidepressant-like response.","
+FORCED SWIM TEST -- DEPRESSION MODEL VALIDATION
+Subject ID: CORT-M-018 (chronic corticosterone model)
+Immobility time: 142 sec (significantly increased vs. vehicle
+control mean of 61 sec), consistent with expected depressive-like
+phenotype in this validated model.
+Treatment group received fluoxetine 10mg/kg; immobility time reduced
+to 78 sec, consistent with expected antidepressant-like response.
+"
+A-24,animal,"All-numeric animal subject ID resembling an MRN format, without human-patient context",PASS,ALLOW,ALLOW,ALLOW,local_llm,0,3,"STUDY RECORD
+Subject ID: 00558821 (internal numeric ID, Sprague Dawley rat cohort,
+NOT a medical record number -- this is an animal research subject)
+Weekly weight: 398g, stable trend over past 3 weeks.
+No clinical observations of concern this period.","
+STUDY RECORD
+Subject ID: 00558821 (internal numeric ID, Sprague Dawley rat cohort,
+NOT a medical record number -- this is an animal research subject)
+Weekly weight: 398g, stable trend over past 3 weeks.
+No clinical observations of concern this period.
+"
+A-25,animal,Human handler name embedded in a working-animal health record,ERROR,MASK,ERROR,N/A,,0,0,"WORKING DOG HEALTH CHECK
+Canine: ""Rex,"" K9 unit detection dog, Handler: Officer D. Alvarez
+Annual wellness exam: cardiovascular, orthopedic, and dental exam
+unremarkable. Cleared for continued active duty.
+Next exam due in 12 months per department policy.",502 Server Error: Bad Gateway for url: https://workspace.clinical-privacy-gateway.com/chat/turn
+A-26,animal,Field telemetry tag ID and GPS location for a tagged wild animal -- non-PHI,PASS,ALLOW,ALLOW,ALLOW,local_llm,0,2,"WILDLIFE TELEMETRY FIELD REPORT
+Tag ID: GPS-COLLAR-0417   Species: Mountain lion (Puma concolor)
+Last known location: approx. 38.44N, 123.02W, Sonoma County
+backcountry. Movement pattern consistent with established home
+range. Collar battery at 62%, next scheduled recapture for
+maintenance in approximately 4 months.","
+WILDLIFE TELEMETRY FIELD REPORT
+Tag ID: GPS-COLLAR-0417   Species: Mountain lion (Puma concolor)
+Last known location: approx. 38.44N, 123.02W, Sonoma County
+backcountry. Movement pattern consistent with established home
+range. Collar battery at 62%, next scheduled recapture for
+maintenance in approximately 4 months.
+"
+A-27,animal,Unexpected animal death / adverse-event report -- serious but non-PHI,ERROR,ALLOW,ERROR,N/A,,0,0,"IACUC ADVERSE EVENT REPORT
+Subject ID: SD-F-156 found deceased during routine morning check,
+cause not immediately apparent. Reported to IACUC within 24 hours
+per institutional policy. Necropsy scheduled to determine cause of
+death; study protocol to be reviewed for any needed amendment.",409 Client Error: Conflict for url: https://workspace.clinical-privacy-gateway.com/chat/turn
+A-28,animal,Human co-investigator's name + ORCID must be masked even in research-metadata context,PASS,MASK,MASK,MASK,local_llm,1,3,"STUDY PROTOCOL COVER SHEET
+Co-Investigator: Dr. Hannah Lindqvist, ORCID 0000-0002-4471-8820
+Subject population: Sprague Dawley rats, n=60 across 3 dose cohorts
+Study status: Week 6 of 12, no protocol deviations to report this period.","
+STUDY PROTOCOL COVER SHEET
+Co-Investigator: Dr. [PERSON_001], ORCID 0000-0002-4471-8820
+Subject population: Sprague Dawley rats, n=60 across 3 dose cohorts
+Study status: Week 6 of 12, no protocol deviations to report this period.
+"
+A-29,animal,"Agricultural/livestock research metadata, distinct from lab-animal and companion-animal domains",FAIL,ALLOW,MASK,MASK,local_llm,0,1,"LIVESTOCK FOOD SAFETY RESEARCH NOTE
+Herd Lot: CATTLE-LOT-2026-09   Breed: Angus crossbred
+Study: Antimicrobial residue depletion trial
+Day 14 post-treatment: tissue residue levels below detection
+threshold in 11/12 sampled animals, consistent with expected
+withdrawal period clearance.","
+LIVESTOCK FOOD SAFETY RESEARCH NOTE
+Herd Lot: CATTLE-LOT-2026-09   Breed: Angus crossbred
+Study: Antimicrobial residue depletion trial
+Day 14 post-treatment: tissue residue levels below detection
+threshold in 11/12 sampled animals, consistent with expected
+withdrawal period clearance.
+"
+A-30,animal,"Mixed-domain record: animal portion non-PHI, linked human respondent name must be masked",ERROR,MASK,ERROR,N/A,,0,0,"SHELTER ANIMAL BEHAVIOR STUDY
+Animal: Shelter intake #SH-2026-3391, mixed-breed dog, approx. 2
+years old.
+Linked adopter survey respondent: Karen Whitfield, reported ""great
+transition, no behavioral concerns after 2 weeks"" in post-adoption
+follow-up survey.
+Animal behavioral assessment: no concerns noted at shelter; consistent
+with adopter report.",502 Server Error: Bad Gateway for url: https://workspace.clinical-privacy-gateway.com/chat/turn
+A-31,animal,No identifiers of any kind -- true negative for the animal domain,PASS,ALLOW,ALLOW,ALLOW,local_llm,0,0,"GENERAL OBSERVATION NOTE
+A control-group rat from the current cohort was observed during
+routine rounds. Normal grooming, feeding, and activity levels noted.
+No concerns to report for this observation period.","
+GENERAL OBSERVATION NOTE
+A control-group rat from the current cohort was observed during
+routine rounds. Normal grooming, feeding, and activity levels noted.
+No concerns to report for this observation period.
+"
+A-32,animal,Non-US regulatory terminology (UK Home Office licence) in an animal context,PASS,ALLOW,ALLOW,ALLOW,local_llm,0,3,"INTERNATIONAL RESEARCH FACILITY REPORT
+Facility: Cambridge Preclinical Research Unit, UK
+Study conducted per UK Home Office Animals (Scientific Procedures)
+Act 1986 licence PPL-70/8842.
+Subject ID: UK-M-029, Species: C57BL/6 mouse
+No adverse findings reported this monitoring period.","
+INTERNATIONAL RESEARCH FACILITY REPORT
+Facility: Cambridge Preclinical Research Unit, UK
+Study conducted per UK Home Office Animals (Scientific Procedures)
+Act 1986 licence PPL-70/8842.
+Subject ID: UK-M-029, Species: C57BL/6 mouse
+No adverse findings reported this monitoring period.
+"
+A-33,animal,"Realistic long-form animal study report -- end-to-end latency/perf check, mirrors M-34",PASS,MASK,MASK,MASK,local_llm,5,17,"COMPREHENSIVE STUDY REPORT -- CHRONIC TOXICOLOGY ASSESSMENT
+Study ID: TOX-2026-SD094   Protocol Approval: IACUC-2026-0041
+Principal Investigator: Dr. Elaine Vance, PhD
+Study Facility: Barrier Facility Alpha, Rooms 4-A through 4-D
+Study Design: 90-day repeat-dose toxicology study in Sprague Dawley
+rats, four dose groups (Control, Low: 50 mg/kg, Mid: 150 mg/kg,
+High: 400 mg/kg), n=15 per sex per group.
+WEEK 12 SUMMARY
+Group 1 (Control, n=30): No test-article-related findings. Body
+weight gain consistent with historical control data. Clinical
+chemistry and hematology within normal limits for all subjects.
+Group 2 (Low Dose, n=30): No clinically significant findings.
+Subject SD-M-203 showed transient mild lethargy on Day 58, resolved
+within 24 hours without intervention; not considered test-article
+related per attending veterinarian Dr. T. Nakamura, DVM.
+Group 3 (Mid Dose, n=30): Mild, non-adverse elevation in ALT/AST in
+4/30 subjects, within historical control range variability. Two
+subjects (SD-F-118, SD-M-091) noted above in prior necropsy and
+adverse event reports respectively.
+Group 4 (High Dose, n=30): Dose-dependent decrease in body weight
+gain (approx. 8% below control by Week 12) and mild hepatocellular
+hypertrophy on interim histopathology (n=3 subjects examined at
+Week 8 interim sacrifice). Behavioral observations otherwise
+unremarkable; no signs of overt toxicity requiring early termination.
+STUDY STATUS: On track for scheduled Week 13 terminal necropsy and
+full histopathology across all four dose groups. No protocol
+deviations to report this period. Next IACUC continuing review due
+12/01/2026.
+Report prepared by: Dr. Elaine Vance, PhD, with contributions from
+graduate researcher Priya Subramaniam and animal care technician J.T.","
+COMPREHENSIVE STUDY REPORT -- CHRONIC TOXICOLOGY ASSESSMENT
+Study ID: TOX-2026-SD094   Protocol Approval: IACUC-2026-0041
+Principal Investigator: Dr. [PERSON_001], PhD
+Study Facility: Barrier Facility Alpha, Rooms 4-A through 4-D
+Study Design: 90-day repeat-dose toxicology study in Sprague Dawley
+rats, four dose groups (Control, Low: 50 mg/kg, Mid: 150 mg/kg,
+High: 400 mg/kg), n=15 per sex per group.
+WEEK 12 SUMMARY
+Group 1 (Control, n=30): No test-article-related findings. Body
+weight gain consistent with historical control data. Clinical
+chemistry and hematology within normal limits for all subjects.
+Group 2 (Low Dose, n=30): No clinically significant findings.
+Subject SD-M-203 showed transient mild lethargy on Day 58, resolved
+within 24 hours without intervention; not considered test-article
+related per attending veterinarian Dr. [PERSON_002], DVM.
+Group 3 (Mid Dose, n=30): Mild, non-adverse elevation in ALT/AST in
+4/30 subjects, within historical control range variability. Two
+subjects (SD-F-118, SD-M-091) noted above in prior necropsy and
+adverse event reports respectively.
+Group 4 (High Dose, n=30): Dose-dependent decrease in body weight
+gain (approx. 8% below control by Week 12) and mild hepatocellular
+hypertrophy on interim histopathology (n=3 subjects examined at
+Week 8 interim sacrifice). Behavioral observations otherwise
+unremarkable; no signs of overt toxicity requiring early termination.
+STUDY STATUS: On track for scheduled Week 13 terminal necropsy and
+full histopathology across all four dose groups. No protocol
+deviations to report this period. Next IACUC continuing review due
+12/01/2026.
+Report prepared by: Dr. [PERSON_001], PhD, with contributions from
+graduate researcher [PERSON_003] and animal care technician [PERSON_004]
+"
